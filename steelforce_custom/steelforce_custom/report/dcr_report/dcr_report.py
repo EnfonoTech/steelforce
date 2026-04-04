@@ -224,7 +224,7 @@ def execute(filters=None):
             cash_paid = max(cash_paid - inv.change_amount, 0)
 
         # ---- EMIT CASH ----
-        if cash_paid > 0:
+        if cash_paid != 0:
             normalized.append({
                 "parent": f"{sales_type} - Cash",
                 "name": inv_name,
@@ -234,7 +234,7 @@ def execute(filters=None):
 
         # ---- EMIT OTHER MODES ----
         for mop, amt in other_paid.items():
-            if amt > 0:
+            if amt != 0:
                 normalized.append({
                     "parent": f"{sales_type} - {mop}",
                     "name": inv_name,
@@ -244,7 +244,7 @@ def execute(filters=None):
 
         # ---- CREDIT ----
         balance = inv.grand_total - advance_total - cash_paid - sum(other_paid.values())
-        if balance > 0:
+        if balance != 0:
             normalized.append({
                 "parent": f"{sales_type} - Credit Sale",
                 "name": inv_name,
