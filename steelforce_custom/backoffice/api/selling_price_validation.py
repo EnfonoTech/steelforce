@@ -96,8 +96,8 @@ def get_min_selling_price(item_code, warehouse=None, price_list=None,
 
 def validate_selling_price(doc, method=None):
 	"""
-	Save-time validation: each item's base_net_rate must be >= the minimum allowed
-	rate (computed in base/company currency).
+	Save-time validation: each item's rate must be >= the minimum allowed rate (computed
+	in base/company currency, on the footing of the row's base_rate: see the loop).
 
 	Runs independently — not gated on Selling Settings.
 	Does not reveal cost components; shows only the minimum price.
@@ -126,7 +126,14 @@ def validate_selling_price(doc, method=None):
 			continue
 
 		cf = flt(item.conversion_factor) or 1.0
-		rate = flt(item.base_net_rate)
+		# Two footings meet here. A price list price is on the footing the row's rate is typed on, so it includes VAT
+		# when the taxes are "included in the basic rate" (this site's are); base_rate is on that same footing. Cost
+		# (last purchase rate, valuation) never includes VAT, so it is lifted to the same footing by the row's own
+		# rate / net rate. sf_trading compares a list price with base_net_rate, which refused every sale of a
+		# VAT-inclusive list (every one of this site's 30 desk and 22.7k POS invoices of 6 months).
+		rate = flt(item.base_rate)
+		net_rate = flt(item.base_net_rate)
+		gross_up = rate / net_rate if net_rate else 1.0
 
 		# A row's own Price List (if set) takes precedence over the invoice's.
 		effective_price_list = item.get("custom_price_list") or doc.get("selling_price_list")
@@ -156,7 +163,7 @@ def validate_selling_price(doc, method=None):
 
 			purchase_rate = flt(frappe.db.get_value("Item", item.item_code, "last_purchase_rate"))
 			if purchase_rate:
-				candidates.append(purchase_rate * cf * multiplier)
+				candidates.append(purchase_rate * cf * multiplier * gross_up)
 
 			if not is_internal:
 				is_stock = frappe.db.get_value("Item", item.item_code, "is_stock_item")
@@ -168,7 +175,7 @@ def validate_selling_price(doc, method=None):
 						"valuation_rate",
 					))
 					if val_rate:
-						candidates.append(val_rate * cf * multiplier)
+						candidates.append(val_rate * cf * multiplier * gross_up)
 
 			if not candidates:
 				continue

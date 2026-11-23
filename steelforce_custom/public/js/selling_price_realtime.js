@@ -13,6 +13,8 @@
 	];
 
 	function check_min_price(frm, cdt, cdn) {
+		// Back Office Settings > Optional Features > "Check the Minimum Selling Price" (off until ticked)
+		if (!window.sfc_on || !sfc_on("selling_price_check")) return;
 		// a return gives goods back at the price they were sold at; the server does not check it
 		if (frm.doc.is_return) return;
 		var row = locals[cdt][cdn];

@@ -97,18 +97,26 @@
   "support_tab",
   "tickets_section",
   "ticket_auto_close_days",
-  "site_switches_section",
-  "check_selling_price_on_pos",
+  "optional_features_tab",
+  "optional_sales_section",
+  "check_minimum_selling_price",
+  "branch_price_lists",
+  "optional_masters_section",
   "apply_customer_master_rules",
   "apply_customer_rules_from_pos",
   "apply_supplier_master_rules",
+  "optional_masters_column_break",
   "create_party_accounts",
   "title_case_customers_suppliers",
+  "optional_stock_section",
   "clear_stock_entry_warehouses",
   "sf_item_label",
+  "optional_branches_section",
   "je_cost_center_from_branch",
   "employee_transfer_moves_user",
-  "branch_price_lists"
+  "optional_companies_section",
+  "alternative_cost_centers",
+  "inter_company_invoices"
  ],
  "fields": [
   {
@@ -119,7 +127,8 @@
   {
    "fieldname": "sales_return_section",
    "fieldtype": "Section Break",
-   "label": "Sales Return Window"
+   "label": "Sales Return Window",
+   "hidden": 1
   },
   {
    "default": "0",
@@ -156,7 +165,8 @@
   {
    "fieldname": "si_return_approval_section",
    "fieldtype": "Section Break",
-   "label": "Sales Return Approval"
+   "label": "Sales Return Approval",
+   "hidden": 1
   },
   {
    "default": "0",
@@ -203,7 +213,8 @@
   {
    "fieldname": "selling_branch_section",
    "fieldtype": "Section Break",
-   "label": "Branch on Selling Documents"
+   "label": "Branch on Selling Documents",
+   "hidden": 1
   },
   {
    "default": "1",
@@ -306,7 +317,8 @@
   {
    "fieldname": "po_finance_approval_section",
    "fieldtype": "Section Break",
-   "label": "Purchase Order Finance Approval"
+   "label": "Purchase Order Finance Approval",
+   "hidden": 1
   },
   {
    "fieldname": "po_finance_approval",
@@ -377,7 +389,8 @@
    "description": "A master is approved through its PM Workflow (Customer Approval, Supplier Approval, Item Approval): Send for Approval, then Approve or Reject by its approver (a Credit Approval Officer for a credit customer, a Sales Manager, Branch Head or Customer Approver for a B2B customer, a Supplier Approver, an Item Master Approver). A change to an approved master sends it back through the approval. It is sent and approved only once complete (a credit customer's and a supplier's details and supporting documents). Until approved it cannot be used on a Sales Order, Delivery Note, Sales Invoice, Purchase Order, Purchase Receipt, Purchase Invoice or supplier payment.",
    "fieldname": "master_approval_section",
    "fieldtype": "Section Break",
-   "label": "Customer, Supplier and Item Approval"
+   "label": "Customer, Supplier and Item Approval",
+   "hidden": 1
   },
   {
    "default": "1",
@@ -428,7 +441,8 @@
    "description": "A change to an EXISTING Customer, Supplier, Item or Account, and a NEW Account, is not saved when the person presses Save: it is sent as a Change Request (SF Master Change Request, in the approvers' PM Approvals inbox) and is applied, exactly as requested, only when the approver approves it. The edit is refused with a message naming the request; nothing on the master changes (the new account is not created) until then. Accounts made by the system itself (a company's chart, a customer's receivable account) are not held. Tick a master to switch this on for it. A Customer's Credit Limits table and its Disabled / Frozen flags change without approval. A master still Draft, Pending or Rejected in its own (creation) approval, a bypassed master, and a patch / migrate / install are not held. Approvers: Customer = Customer Approver or Credit Approval Officer, Supplier = Supplier Approver, Item = Item Master Approver, Account = Finance Manager (a System Manager approves any); nobody approves a request they made themselves.",
    "fieldname": "master_change_section",
    "fieldtype": "Section Break",
-   "label": "Approval of Changes to Existing Masters (Before Save)"
+   "label": "Approval of Changes to Existing Masters (Before Save)",
+   "hidden": 1
   },
   {
    "default": "0",
@@ -513,7 +527,8 @@
    "fieldname": "number_new_accounts",
    "fieldtype": "Check",
    "label": "Number New Accounts Automatically",
-   "description": "A new account that has no number gets the next one in the series its parent account already uses, so the chart stays numbered in order (a party ledger continues its group's initial-letter series). A number typed by hand is never changed."
+   "description": "A new account that has no number gets the next one in the series its parent account already uses, so the chart stays numbered in order (a party ledger continues its group's initial-letter series). A number typed by hand is never changed.",
+   "hidden": 1
   },
   {
    "fieldname": "item_master_section",
@@ -590,7 +605,8 @@
    "description": "OFF until ticked. A cheque taken on a Sales Invoice or a Sales Order (a cheque mode of payment, with its cheque date) is made as a Payment Entry (Receive) but left in Draft until it is confirmed: the invoice stays unpaid (Overdue once its due date has passed) and the order's advance is not counted until the entry is submitted. The PDC Report shows it as Pending Confirmation and the DCR counts it on the CHEQUE line, marked UnApproved. Cash taken in the same collection, and a cheque paid out on a return, are submitted as before. Untick it to go back to submitting a cheque at once; cheques already waiting in Draft stay, and are still held back from a second collection.",
    "fieldname": "pdc_cheques_stay_in_draft",
    "fieldtype": "Check",
-   "label": "Keep a cheque received on a sale in Draft until it is confirmed"
+   "label": "Keep a cheque received on a sale in Draft until it is confirmed",
+   "hidden": 1
   },
   {
    "fieldname": "cash_flow_statement_section",
@@ -607,7 +623,8 @@
   {
    "fieldname": "report_speed_section",
    "fieldtype": "Section Break",
-   "label": "Report Speed"
+   "label": "Report Speed",
+   "hidden": 1
   },
   {
    "default": "1",
@@ -630,7 +647,8 @@
   {
    "fieldname": "system_entries_section",
    "fieldtype": "Section Break",
-   "label": "System-generated Entries"
+   "label": "System-generated Entries",
+   "hidden": 1
   },
   {
    "default": "1",
@@ -682,15 +700,31 @@
    "description": "A ticket that stays Resolved this many days without being reopened closes by itself, every night. 0 switches it off. Its reporter can still reopen it once it is closed."
   },
   {
-   "fieldname": "site_switches_section",
-   "fieldtype": "Section Break",
-   "label": "This Site's Switches"
+   "fieldname": "optional_features_tab",
+   "fieldtype": "Tab Break",
+   "label": "Optional Features"
   },
   {
-   "default": "1",
-   "fieldname": "check_selling_price_on_pos",
+   "fieldname": "optional_sales_section",
+   "fieldtype": "Section Break",
+   "label": "Sales and POS"
+  },
+  {
+   "default": "0",
+   "fieldname": "check_minimum_selling_price",
    "fieldtype": "Check",
-   "label": "Check the Minimum Selling Price on POS Sales"
+   "label": "Check the Minimum Selling Price (Desk and POS Sales)"
+  },
+  {
+   "default": "0",
+   "fieldname": "branch_price_lists",
+   "fieldtype": "Check",
+   "label": "Branch Price Lists"
+  },
+  {
+   "fieldname": "optional_masters_section",
+   "fieldtype": "Section Break",
+   "label": "Customers and Suppliers"
   },
   {
    "default": "0",
@@ -702,13 +736,17 @@
    "default": "0",
    "fieldname": "apply_customer_rules_from_pos",
    "fieldtype": "Check",
-   "label": "Customer Master Rules Also on Customers Made from POS"
+   "label": "Customer Master Rules Also at the POS (New Customers and Sales)"
   },
   {
    "default": "0",
    "fieldname": "apply_supplier_master_rules",
    "fieldtype": "Check",
    "label": "Supplier Master Rules"
+  },
+  {
+   "fieldname": "optional_masters_column_break",
+   "fieldtype": "Column Break"
   },
   {
    "default": "0",
@@ -723,6 +761,11 @@
    "label": "Customer and Supplier Names in Title Case"
   },
   {
+   "fieldname": "optional_stock_section",
+   "fieldtype": "Section Break",
+   "label": "Stock and Items"
+  },
+  {
    "default": "0",
    "fieldname": "clear_stock_entry_warehouses",
    "fieldtype": "Check",
@@ -733,6 +776,11 @@
    "fieldname": "sf_item_label",
    "fieldtype": "Check",
    "label": "SF Item Label (Print Label on Items)"
+  },
+  {
+   "fieldname": "optional_branches_section",
+   "fieldtype": "Section Break",
+   "label": "Branches"
   },
   {
    "default": "0",
@@ -747,16 +795,27 @@
    "label": "Employee Transfer Moves the User's Branch"
   },
   {
+   "fieldname": "optional_companies_section",
+   "fieldtype": "Section Break",
+   "label": "Sister Companies"
+  },
+  {
    "default": "0",
-   "fieldname": "branch_price_lists",
+   "fieldname": "alternative_cost_centers",
    "fieldtype": "Check",
-   "label": "Branch Price Lists"
+   "label": "Alternative Cost Centers (Another Company's Cost Centre on a Voucher)"
+  },
+  {
+   "default": "0",
+   "fieldname": "inter_company_invoices",
+   "fieldtype": "Check",
+   "label": "Inter-Company Purchase Invoice From a Sales Invoice"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-24 11:00:00.000000",
+ "modified": "2026-11-24 13:20:00.000000",
  "modified_by": "Administrator",
  "module": "Steelforce Custom",
  "name": "Back Office Settings",

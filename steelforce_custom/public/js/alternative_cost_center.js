@@ -48,7 +48,8 @@ frappe.provide("steelforce_custom.backoffice.alt_cost_center");
 	acc.register = function (doctype) {
 		frappe.ui.form.on(doctype, {
 			setup(frm) {
-				acc.setup(frm);
+				// this site: only while Back Office Settings > Alternative Cost Centers is ticked (site_switches.js)
+				if (sfc_on("alternative_cost_centers")) acc.setup(frm);
 			},
 		});
 	};

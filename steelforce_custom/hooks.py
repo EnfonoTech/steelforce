@@ -254,7 +254,7 @@ app_include_js = [
 	"/assets/steelforce_custom/js/last_selling_rate.js",
 	"/assets/steelforce_custom/js/quick_entry.js",
 	"/assets/steelforce_custom/js/create_customer.js",
-	"/assets/steelforce_custom/js/selling_price_realtime.js",
+	"/assets/steelforce_custom/js/selling_price_realtime.js",  # minimum selling price warning (switch, off)
 	"/assets/steelforce_custom/js/last_purchase_rate.js",
 	"/assets/steelforce_custom/js/create_supplier.js",
 	"/assets/steelforce_custom/js/party_quick_entry.js",
@@ -272,6 +272,8 @@ app_include_js = [
 	"/assets/steelforce_custom/js/duplicate_check_popup.js",
 	"/assets/steelforce_custom/js/report_number_search.js",
 	"/assets/steelforce_custom/js/cash_flow_statement.js",
+	"/assets/steelforce_custom/js/alternative_cost_center.js",
+	"/assets/steelforce_custom/js/alternative_cost_center_reports.js",
 	"/assets/steelforce_custom/js/mis_profit_loss.js",
 	"/assets/steelforce_custom/js/financial_statements_search_links.js",
 	"/assets/steelforce_custom/js/announcements.js",
@@ -280,6 +282,7 @@ app_include_js = [
 doctype_js = {
 	"Sales Invoice": [
 		"public/js/sales_invoice_desk_helpers.js",
+		"public/js/sales_invoice_inter_company.js",
 		"public/js/cogs_breakdown.js",
 		"public/js/customer_quick_edit.js",
 		"public/js/party_gate_alert.js",
@@ -428,22 +431,23 @@ doc_events = {
 	"Sales Invoice": {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
-			_BO + ".site_switches.selling_price_check",  # selling price check (POS too; POS switch in Back Office Settings)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.selling_price_check",  # minimum selling price, desk and POS (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
-		"before_submit": _BO + ".site_switches.selling_gate",  # customer / supplier master rules (switch, off)
+		"before_submit": _BO + ".site_switches.selling_gate",  # customer master rules (switch, off)
+		"on_submit": _BO + ".site_switches.inter_company_si_submit",  # inter-company purchase invoice (switch, off)
 	},
 	"Delivery Note": {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
-			_BO + ".site_switches.selling_price_check",  # selling price check (POS too; POS switch in Back Office Settings)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.selling_price_check",  # minimum selling price, desk and POS (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
 	},
 	"Purchase Invoice": {
@@ -454,7 +458,8 @@ doc_events = {
 			_BO + ".purchase_tax_template.set_template_by_currency",  # purchase tax template picked automatically
 			_BO + ".overrides.purchase_invoice.set_advance_allocation",  # purchase invoice checks: overbilling, advances
 			_BO + ".supplier_invoice_no.require_no_spaces",  # Supplier Invoice No without spaces
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
+			_BO + ".site_switches.inter_company_pi_before_validate",  # inter-company purchase invoice (switch, off)
 		],
 		"validate": [
 			_BO + ".overrides.purchase_invoice.validate",  # purchase invoice checks: overbilling, advances
@@ -462,8 +467,8 @@ doc_events = {
 			_BO + ".goods_in.validate_receipt_against_goods_in",  # Goods In
 			_BO + ".payment_term_split.repair_term_less_schedule",  # Payment Entry fixes: payment terms
 			_BO + ".landed_cost_with_invoice.validate_invoice",  # landed cost with the import invoice
-			_BO + ".site_switches.buying_gate",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.buying_gate",  # supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
 		"on_save": _BO + ".overrides.purchase_invoice.on_save",  # purchase invoice checks: overbilling, advances
 		"on_update": _BO + ".landed_cost_with_invoice.follow_invoice",  # landed cost with the import invoice
@@ -485,13 +490,13 @@ doc_events = {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
 			_BO + ".purchase_tax_template.set_template_by_currency",  # purchase tax template picked automatically
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
 			_BO + ".landed_cost.validate_charges",  # landed cost
 			_BO + ".goods_in.validate_receipt_against_goods_in",  # Goods In
-			_BO + ".site_switches.buying_gate",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.buying_gate",  # supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
 		"before_submit": _BO + ".landed_cost.require_links",  # landed cost
 		"on_submit": _BO + ".asset_tracking_item.create_tracking_asset",  # asset tracking for expensed items
@@ -500,7 +505,7 @@ doc_events = {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
 			_BO + ".purchase_tax_template.set_template_by_currency",  # purchase tax template picked automatically
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
 			_BO + ".payment_term_split.repair_term_less_schedule",  # Payment Entry fixes: payment terms
@@ -510,8 +515,8 @@ doc_events = {
 			_BO + ".po_stock_count.require_count_on_entry",  # stock count on POs (switch, off)
 			_BO + ".auto_reorder.flag_over_max",  # auto reorder (min/max)
 			_BO + ".po_finance_approval.set_finance_rule",  # PO finance approval (needs permission_manager)
-			_BO + ".site_switches.buying_gate",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.buying_gate",  # supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
 		"before_submit": _BO + ".po_stock_count.require_count",  # stock count on POs (switch, off)
 		"before_cancel": _BO + ".purchase_order_cancel.before_cancel_require_remark",  # PO cancel reason
@@ -519,33 +524,33 @@ doc_events = {
 	"Quotation": {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
-			_BO + ".site_switches.selling_price_check",  # selling price check (POS too; POS switch in Back Office Settings)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.selling_price_check",  # minimum selling price, desk and POS (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
 	},
 	"Sales Order": {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
-			_BO + ".site_switches.selling_price_check",  # selling price check (POS too; POS switch in Back Office Settings)
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.selling_price_check",  # minimum selling price, desk and POS (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
-		"before_submit": _BO + ".site_switches.selling_gate",  # customer / supplier master rules (switch, off)
+		"before_submit": _BO + ".site_switches.selling_gate",  # customer master rules (switch, off)
 	},
 	"Supplier Quotation": {
 		"before_validate": [
 			*_BRANCH_DEFAULTS,  # Branch from cost centre / warehouse, then pushed to the rows
 			_BO + ".purchase_tax_template.set_template_by_currency",  # purchase tax template picked automatically
-			_BO + ".site_switches.branch_price_list",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list",  # branch price lists (switch, off)
 		],
 		"validate": [
 			_BO + ".procurement_flow.validate_supplier_quotation",  # buying chain / quotation comparison
-			_BO + ".site_switches.branch_price_list_guard",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.branch_price_list_guard",  # branch price lists (switch, off)
 		],
 	},
 	"Report": {
@@ -557,7 +562,7 @@ doc_events = {
 			_BO + ".purchase_receipt_gate.clear_boot_cache",  # Purchase Receipt lock (switch, off)
 			_BO + ".journal_entry_valuation_reference.clear_boot_cache",  # valuation cost journal names its purchase
 			_BO + ".cash_deposit.on_settings_update",  # branch cash banking (switch, off)
-			_BO + ".site_switches.on_settings_update",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.on_settings_update",  # Back Office Settings switches
 		],
 	},
 	"Stock Entry": {
@@ -579,7 +584,7 @@ doc_events = {
 			_BO + ".payment_entry_reference_date.set_reference_dates",  # invoice date on payment reference rows
 			_BO + ".pdc_transfer.validate",  # cheques (PDC)
 			_BO + ".pdc_transfer.validate_journal",  # cheques (PDC)
-			_BO + ".site_switches.buying_gate",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.buying_gate",  # supplier master rules (switch, off)
 		],
 		"on_submit": [
 			_BO + ".api.payment_advice_hooks.on_payment_entry_submit",  # Payment Advice
@@ -600,18 +605,18 @@ doc_events = {
 			_BO + ".api.loyalty_reward_rows.validate_loyalty_reward_rows",  # loyalty journal rows
 			_BO + ".journal_entry_valuation_reference.validate",  # valuation cost journal names its purchase
 			_BO + ".pdc_transfer.journal_validate",  # cheques (PDC)
-			_BO + ".site_switches.je_cost_center",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.je_cost_center",  # journal row cost centre from its branch (switch, off)
 		],
 		"on_submit": _BO + ".pdc_transfer.journal_on_change",  # cheques (PDC)
 		"on_cancel": _BO + ".pdc_transfer.journal_on_change",  # cheques (PDC)
 		"before_cancel": _BO + ".cash_deposit.guard_journal_cancel",  # branch cash banking (switch, off)
-		"before_update_after_submit": _BO + ".site_switches.je_cost_center",  # customer / supplier master rules (switch, off)
+		"before_update_after_submit": _BO + ".site_switches.je_cost_center",  # journal row cost centre from its branch (switch, off)
 	},
 	"Customer": {
 		"validate": [
 			_BO + ".party_contact_cache.fill_mobile_no_from_cache",  # supplier / customer phone on the list
-			_BO + ".site_switches.customer_validate",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.title_case_party",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.customer_validate",  # customer master rules (switch, off)
+			_BO + ".site_switches.title_case_party",  # Title Case customer / supplier names (switch, off)
 		],
 		"on_update": _BO + ".party_documents.relink_attachments",  # supporting documents on customers / suppliers
 		"onload": [
@@ -619,17 +624,17 @@ doc_events = {
 			_BO + ".party_dashboard.set_dashboard_info",  # balance on the supplier / customer form
 		],
 		"before_save": [
-			_BO + ".site_switches.customer_receivable_account",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.title_case_party",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.customer_receivable_account",  # own ledger account per party (switch, off)
+			_BO + ".site_switches.title_case_party",  # Title Case customer / supplier names (switch, off)
 		],
-		"before_insert": _BO + ".site_switches.title_case_party",  # customer / supplier master rules (switch, off)
-		"before_rename": _BO + ".site_switches.title_case_rename",  # customer / supplier master rules (switch, off)
+		"before_insert": _BO + ".site_switches.title_case_party",  # Title Case customer / supplier names (switch, off)
+		"before_rename": _BO + ".site_switches.title_case_rename",  # Title Case customer / supplier names (switch, off)
 	},
 	"Supplier": {
 		"validate": [
 			_BO + ".party_contact_cache.fill_mobile_no_from_cache",  # supplier / customer phone on the list
-			_BO + ".site_switches.supplier_validate",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.title_case_party",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.supplier_validate",  # supplier master rules (switch, off)
+			_BO + ".site_switches.title_case_party",  # Title Case customer / supplier names (switch, off)
 		],
 		"on_update": _BO + ".party_documents.relink_attachments",  # supporting documents on customers / suppliers
 		"onload": [
@@ -638,11 +643,11 @@ doc_events = {
 		],
 		"after_insert": _BO + ".supplier_validation.remind_attachment",  # supplier master rules (switch, off)
 		"before_save": [
-			_BO + ".site_switches.supplier_payable_account",  # customer / supplier master rules (switch, off)
-			_BO + ".site_switches.title_case_party",  # customer / supplier master rules (switch, off)
+			_BO + ".site_switches.supplier_payable_account",  # own ledger account per party (switch, off)
+			_BO + ".site_switches.title_case_party",  # Title Case customer / supplier names (switch, off)
 		],
-		"before_insert": _BO + ".site_switches.title_case_party",  # customer / supplier master rules (switch, off)
-		"before_rename": _BO + ".site_switches.title_case_rename",  # customer / supplier master rules (switch, off)
+		"before_insert": _BO + ".site_switches.title_case_party",  # Title Case customer / supplier names (switch, off)
+		"before_rename": _BO + ".site_switches.title_case_rename",  # Title Case customer / supplier names (switch, off)
 	},
 	"Sales Person": {
 		"validate": _BO + ".title_case.title_case_master",  # Title Case for other masters
@@ -672,6 +677,7 @@ doc_events = {
 	},
 	"*": {
 		"on_submit": _BO + ".supporting_documents.remind_on_submit",  # supporting documents check
+		"validate": _BO + ".site_switches.alt_cc_validate",  # alternative cost centres (switch, off)
 	},
 	"Request for Quotation": {
 		"validate": _BO + ".procurement_flow.validate_request_for_quotation",  # buying chain / quotation comparison
@@ -682,12 +688,12 @@ doc_events = {
 	"Contact": {
 		"on_update": _BO + ".party_contact_cache.sync_from_contact",  # supplier / customer phone on the list
 		"on_trash": _BO + ".party_contact_cache.clear_on_contact_trash",  # supplier / customer phone on the list
-		"validate": _BO + ".site_switches.contact_validate",  # customer / supplier master rules (switch, off)
+		"validate": _BO + ".site_switches.contact_validate",  # customer master rules (switch, off)
 	},
 	"Address": {
 		"on_update": _BO + ".party_contact_cache.sync_from_address",  # supplier / customer phone on the list
 		"on_trash": _BO + ".party_contact_cache.clear_on_address_trash",  # supplier / customer phone on the list
-		"validate": _BO + ".site_switches.address_validate",  # customer / supplier master rules (switch, off)
+		"validate": _BO + ".site_switches.address_validate",  # customer master rules (switch, off)
 	},
 	"Item": {
 		"before_insert": _BO + ".item_case.capitalise_item",  # items in capitals
@@ -738,8 +744,14 @@ doc_events = {
 		"validate": _BO + ".title_case.title_case_master",  # Title Case for other masters
 	},
 	"Employee Transfer": {
-		"on_submit": _BO + ".site_switches.employee_transfer_submit",  # customer / supplier master rules (switch, off)
-		"on_cancel": _BO + ".site_switches.employee_transfer_cancel",  # customer / supplier master rules (switch, off)
+		"on_submit": _BO + ".site_switches.employee_transfer_submit",  # employee transfer moves the user (switch, off)
+		"on_cancel": _BO + ".site_switches.employee_transfer_cancel",  # employee transfer moves the user (switch, off)
+	},
+	"Cost Center": {
+		"after_insert": _BO + ".site_switches.alt_cc_sync",  # alternative cost centres (switch, off)
+		"on_update": _BO + ".site_switches.alt_cc_sync",  # alternative cost centres (switch, off)
+		"on_trash": _BO + ".site_switches.alt_cc_drop",  # alternative cost centres (switch, off)
+		"after_rename": _BO + ".site_switches.alt_cc_rename",  # alternative cost centres (switch, off)
 	},
 }
 
@@ -750,11 +762,12 @@ boot_session = [
 	_BO + ".announcements.boot_session",  # Updates Hub
 	_BO + ".journal_entry_valuation_reference.boot_session",  # valuation cost journal names its purchase
 	_BO + ".cash_deposit.boot_session",  # branch cash banking (switch, off)
-	_BO + ".site_switches.boot_session",  # customer / supplier master rules (switch, off)
+	_BO + ".site_switches.boot_session",  # Back Office Settings switches
+	_BO + ".site_switches.alt_cc_boot",  # alternative cost centres (switch, off)
 ]
 
 hr_suite_branch_for_cost_center = [
-	_BO + ".site_switches.cost_center_branch",  # customer / supplier master rules (switch, off)
+	_BO + ".site_switches.cost_center_branch",  # journal row cost centre from its branch (switch, off)
 ]
 
 override_whitelisted_methods = {
@@ -816,5 +829,6 @@ after_migrate = [
 	_BO + ".announcements.setup",  # Updates Hub
 	_BO + ".asset_depreciation_hold.ensure_custom_fields",  # depreciation on hold
 	_BO + ".employee_transfer_access.ensure_custom_fields",
+	_BO + ".site_switches.alt_cc_after_migrate",  # alternative cost centres (switch, off)
 	_BO + ".setup.finish",
 ]

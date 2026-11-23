@@ -9,13 +9,14 @@ import frappe
 from steelforce_custom.backoffice import switches
 from steelforce_custom.backoffice.api.selling_price_validation import validate_selling_price
 
-POS_PRICE_SWITCH = "check_selling_price_on_pos"
+PRICE_SWITCH = "check_minimum_selling_price"
 
 
 def selling_price_check(doc, method=None):
-	"""validate on Sales Invoice / Sales Order / Quotation / Delivery Note: sf_trading's minimum selling price, except on a
-	POS invoice while Back Office Settings > "Check the Minimum Selling Price on POS Sales" is unticked."""
-	if doc.get("is_pos") and not switches.is_on(POS_PRICE_SWITCH):
+	"""validate on Sales Invoice / Sales Order / Quotation / Delivery Note: sf_trading's minimum selling price, desk and
+	POS alike, only while Back Office Settings > "Check the Minimum Selling Price (Desk and POS Sales)" is ticked
+	(unticked until someone ticks it, like every switch of the Optional Features tab)."""
+	if not switches.is_on(PRICE_SWITCH, False):
 		return
 	validate_selling_price(doc, method)
 
@@ -212,14 +213,126 @@ def branch_price_list_guard(doc, method=None):
 		bpl.validate_price_list_allowed(doc, method)
 
 
+# ─── a second company: alternative cost centres and inter-company invoices ───────────────────────────────────────
+# Copied for the day this site gets a second company (user, 23 Nov 2026); both OFF. With one company neither has
+# anything to act on: an alternative cost centre must belong to ANOTHER company, and an inter-company invoice needs an
+# internal customer that represents another company.
+ALT_CC_SWITCH = "alternative_cost_centers"
+INTER_COMPANY_SWITCH = "inter_company_invoices"
+
+
+def _alt_cc_dimension():
+	"""The Alternative Cost Center accounting dimension, if it was ever made (it is made when the switch is first ticked)."""
+	from steelforce_custom.backoffice import alternative_cost_center as acc
+
+	return frappe.db.get_value("Accounting Dimension", {"document_type": acc.DOCTYPE}, ["name", "fieldname", "disabled"], as_dict=True)
+
+
+def alt_cc_validate(doc, method=None):
+	"""validate on every document: an alternative cost centre is an enabled leaf of ANOTHER company. A document type that
+	does not carry the field (every one, until the dimension is made) costs one look in a cached list."""
+	from steelforce_custom.backoffice import alternative_cost_center as acc
+
+	if doc.doctype not in acc.carriers() or not _on(ALT_CC_SWITCH):
+		return
+	acc.validate_voucher(doc, method)
+
+
+def alt_cc_sync(doc, method=None):
+	"""Cost Center after_insert / on_update: its mirror kept in step -- once the dimension exists, even while switched off,
+	so switching back on finds every mirror right."""
+	from steelforce_custom.backoffice import alternative_cost_center as acc
+
+	if _alt_cc_dimension():
+		acc.sync_cost_center(doc, method)
+
+
+def alt_cc_drop(doc, method=None):
+	from steelforce_custom.backoffice import alternative_cost_center as acc
+
+	if _alt_cc_dimension():
+		acc.drop_cost_center(doc, method)
+
+
+def alt_cc_rename(doc, method=None, old=None, new=None, merge=False):
+	from steelforce_custom.backoffice import alternative_cost_center as acc
+
+	if _alt_cc_dimension():
+		acc.follow_rename(doc, method, old, new, merge)
+
+
+def alt_cc_boot(bootinfo):
+	"""boot_session: the forms that carry the field, so the desk filters its picker -- only while switched on."""
+	if _on(ALT_CC_SWITCH):
+		from steelforce_custom.backoffice import alternative_cost_center as acc
+
+		acc.boot_carriers(bootinfo)
+
+
+def alt_cc_after_migrate():
+	"""after_migrate: while switched on, a document type ERPNext added since gets the field too."""
+	if _on(ALT_CC_SWITCH):
+		from steelforce_custom.backoffice import alternative_cost_center as acc
+
+		acc.ensure_dimension()
+
+
+def apply_alt_cc():
+	"""Background job after Back Office Settings is saved. Ticked: the Alternative Cost Center dimension exists and is
+	enabled -- the first time, a field is added to every accounting document and to the ledger, which is why this runs
+	as a job. Unticked: a dimension made earlier is disabled -- ERPNext stops carrying it to the ledger and its fields go
+	read-only (an empty read-only field is not shown). Nothing is deleted: vouchers that carry one keep it."""
+	from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import toggle_disabling
+
+	from steelforce_custom.backoffice import alternative_cost_center as acc
+
+	if _on(ALT_CC_SWITCH):
+		acc.ensure_dimension()
+		dim = _alt_cc_dimension()
+		if dim and dim.disabled:
+			frappe.db.set_value("Accounting Dimension", dim.name, "disabled", 0)
+			toggle_disabling(frappe.as_json({"disabled": 0, "fieldname": dim.fieldname}))
+	else:
+		dim = _alt_cc_dimension()
+		if not dim or dim.disabled:
+			return
+		frappe.db.set_value("Accounting Dimension", dim.name, "disabled", 1)
+		toggle_disabling(frappe.as_json({"disabled": 1, "fieldname": dim.fieldname}))
+	frappe.flags.accounting_dimensions = None
+	frappe.flags.accounting_dimensions_details = None
+	frappe.cache.delete_value(acc.CARRIERS_KEY)
+	frappe.cache.delete_key("bootinfo")
+
+
+def inter_company_si_submit(doc, method=None):
+	"""Sales Invoice on_submit: a sale to an internal customer that represents another company makes that company's
+	draft Purchase Invoice (switch "inter_company_invoices"). A POS sale to a walk-in customer stops at the first test."""
+	if not doc.get("is_internal_customer") or not _on(INTER_COMPANY_SWITCH):
+		return
+	from steelforce_custom.backoffice import inter_company
+
+	inter_company.sales_invoice_on_submit(doc, method)
+
+
+def inter_company_pi_before_validate(doc, method=None):
+	"""Purchase Invoice before_validate: acts only on the PI that inter_company_si_submit is making."""
+	if getattr(frappe.flags, "in_inter_company_pi_creation", False):
+		from steelforce_custom.backoffice import inter_company
+
+		inter_company.purchase_invoice_before_validate(doc, method)
+
+
 # ─── the desk's view of the switches ─────────────────────────────────────────────────────────────────────────────
 DESK_SWITCHES = {
+	"selling_price_check": PRICE_SWITCH,
 	"customer_rules": CUSTOMER_SWITCH,
 	"supplier_rules": SUPPLIER_SWITCH,
 	"clear_stock_entry_warehouses": "clear_stock_entry_warehouses",
 	"sf_item_label": "sf_item_label",
 	"je_cost_center_from_branch": "je_cost_center_from_branch",
 	"branch_price_lists": "branch_price_lists",
+	ALT_CC_SWITCH: ALT_CC_SWITCH,
+	INTER_COMPANY_SWITCH: INTER_COMPANY_SWITCH,
 }
 
 
@@ -234,3 +347,11 @@ def on_settings_update(doc, method=None):
 	frappe.cache.delete_key("bootinfo")
 	if (doc.get(CUSTOMER_SWITCH) or doc.get(SUPPLIER_SWITCH)) and not doc.get("master_rules_from"):
 		frappe.db.set_single_value(doc.doctype, "master_rules_from", frappe.utils.now_datetime(), update_modified=False)
+	# the Alternative Cost Center dimension follows its switch, in a job (the first time it adds a field to every
+	# accounting document); a save that leaves the switch and the dimension agreeing queues nothing
+	dim = _alt_cc_dimension()
+	want = bool(doc.get(ALT_CC_SWITCH))
+	if want != bool(dim and not dim.disabled):
+		frappe.enqueue("steelforce_custom.backoffice.site_switches.apply_alt_cc", queue="long", enqueue_after_commit=True)
+		if want and not dim:
+			frappe.msgprint(frappe._("The Alternative Cost Center field is being added to every accounting document. This takes a few minutes; reload the desk when it is done."), alert=True)

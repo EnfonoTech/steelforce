@@ -18,7 +18,9 @@
 
 	erpnext.utils.add_dimensions = function (report_name, index) {
 		const report = frappe.query_reports[report_name];
-		if (report && Array.isArray(report.filters) && !KEEP.includes(report_name)) {
+		// this site: only while Back Office Settings > Alternative Cost Centers is ticked (site_switches.js); unticked,
+		// the dimension is disabled and ERPNext offers no such filter anyway
+		if (report && Array.isArray(report.filters) && !KEEP.includes(report_name) && sfc_on("alternative_cost_centers")) {
 			// the dimension filters are spliced into this array once the server has answered: turn ours away then
 			Object.defineProperty(report.filters, "splice", {
 				configurable: true,

@@ -20,19 +20,19 @@ def sales_invoice_on_submit(doc, method=None):
 	):
 		return
 
+	# a PI that fails half-way leaves nothing behind; the sales invoice is submitted either way
+	frappe.db.savepoint("sfc_inter_company_pi")
 	try:
-		import erpnext
 		from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
 			make_inter_company_purchase_invoice,
 		)
 
-		# Bypass session/default warehouse so PI only gets values from Inter Company Branch
+		# The PI takes its warehouse / cost centre only from the Inter Company Branch: what ERPNext fills from the
+		# user's or Stock Settings' defaults is cleared or overwritten below and again in purchase_invoice_before_validate.
+		# sf_trading also swaps ERPNext's get_item_warehouse and frappe.defaults.get_defaults for the duration; that swap
+		# is not copied here, because it replaces the function for the whole server process, which serves the trading
+		# site too, and the clearing below already gives the same PI.
 		frappe.flags.in_inter_company_pi_creation = True
-		from steelforce_custom.backoffice.overrides.get_item_details import apply_patch, restore_patch
-		from steelforce_custom.backoffice.overrides.defaults import apply_defaults_patch, restore_defaults_patch
-
-		apply_patch()
-		apply_defaults_patch()
 		try:
 			pi = make_inter_company_purchase_invoice(doc.name)
 			# Fetch Supplier Invoice No & Date from source Sales Invoice (built-in does not set these)
@@ -76,11 +76,10 @@ def sales_invoice_on_submit(doc, method=None):
 				alert=True,
 			)
 		finally:
-			restore_patch()
-			restore_defaults_patch()
 			frappe.flags.in_inter_company_pi_creation = False
 			frappe.flags.pop("_inter_company_pi_branch_data", None)
 	except Exception as e:
+		frappe.db.rollback(save_point="sfc_inter_company_pi")
 		frappe.log_error(title="Inter Company PI auto-create", message=frappe.get_traceback())
 		frappe.msgprint(
 			_("Could not auto-create Inter Company Purchase Invoice: {0}").format(str(e)),
