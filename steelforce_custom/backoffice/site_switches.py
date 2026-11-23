@@ -1,0 +1,236 @@
+# steelforce_custom/backoffice/site_switches.py
+"""This site's own switches around copied sf_trading rules that act on a POS sale, so the till can be freed from
+Back Office Settings without a code change (sf_trading has no switch for these)."""
+
+import inspect
+
+import frappe
+
+from steelforce_custom.backoffice import switches
+from steelforce_custom.backoffice.api.selling_price_validation import validate_selling_price
+
+POS_PRICE_SWITCH = "check_selling_price_on_pos"
+
+
+def selling_price_check(doc, method=None):
+	"""validate on Sales Invoice / Sales Order / Quotation / Delivery Note: sf_trading's minimum selling price, except on a
+	POS invoice while Back Office Settings > "Check the Minimum Selling Price on POS Sales" is unticked."""
+	if doc.get("is_pos") and not switches.is_on(POS_PRICE_SWITCH):
+		return
+	validate_selling_price(doc, method)
+
+
+# ─── customer and supplier master rules (copied from sf_trading, where they are always on) ───────────────────────
+# All OFF until switched on in Back Office Settings (user, 23 Nov 2026): 24 VAT customers have no CR number and 63
+# suppliers no Tax ID, and the rules hold existing masters as much as new ones.
+CUSTOMER_SWITCH = "apply_customer_master_rules"
+CUSTOMER_POS_SWITCH = "apply_customer_rules_from_pos"
+SUPPLIER_SWITCH = "apply_supplier_master_rules"
+
+
+def from_pos() -> bool:
+	"""Is this save part of a POS screen request (posawesome) -- over HTTP, or called from its code."""
+	form = getattr(frappe.local, "form_dict", None) or {}
+	if str(form.get("cmd") or "").startswith("posawesome."):
+		return True
+	return any("/posawesome/" in (frame.filename or "") for frame in inspect.stack(0)[:60])
+
+
+def customer_rules_on() -> bool:
+	if not switches.is_on(CUSTOMER_SWITCH, False):
+		return False
+	return switches.is_on(CUSTOMER_POS_SWITCH, False) or not from_pos()
+
+
+def supplier_rules_on() -> bool:
+	return switches.is_on(SUPPLIER_SWITCH, False)
+
+
+def customer_validate(doc, method=None):
+	"""Customer validate: VAT needs an attachment, a B2B customer carries CR + VAT, VAT format / duplicates / mobile,
+	the documents a credit customer must carry."""
+	if not customer_rules_on():
+		return
+	from steelforce_custom.backoffice import party_completeness, party_documents, party_master_rules
+	from steelforce_custom.backoffice.api import customer_override
+
+	customer_override.validate(doc)
+	party_completeness.validate_company_fields(doc)
+	party_master_rules.validate_master(doc)
+	party_documents.validate_master(doc)
+
+
+def supplier_validate(doc, method=None):
+	"""Supplier validate: Tax ID / attachment (supplier_validation), Tax ID format / duplicates / mobile, documents."""
+	if not supplier_rules_on():
+		return
+	from steelforce_custom.backoffice import party_documents, party_master_rules, supplier_validation
+
+	supplier_validation.validate(doc)
+	party_master_rules.validate_master(doc)
+	party_documents.validate_master(doc)
+
+
+def _linked(doc, doctype) -> bool:
+	return any(link.link_doctype == doctype for link in doc.get("links") or [])
+
+
+def _party_rules_for(doc) -> bool:
+	return (_linked(doc, "Customer") and customer_rules_on()) or (_linked(doc, "Supplier") and supplier_rules_on())
+
+
+def contact_validate(doc, method=None):
+	"""Contact validate: a Saudi party's phone has at least 10 digits -- under the switch of the party it belongs to."""
+	if _party_rules_for(doc):
+		from steelforce_custom.backoffice import party_master_rules
+
+		party_master_rules.validate_contact_phones(doc)
+
+
+def address_validate(doc, method=None):
+	"""Address validate: a Saudi B2B party's address is complete -- under the switch of the party it belongs to."""
+	if _party_rules_for(doc):
+		from steelforce_custom.backoffice import party_master_rules
+
+		party_master_rules.validate_b2b_address(doc)
+
+
+def selling_gate(doc, method=None):
+	"""before_submit on Sales Invoice / Sales Order: no sale to a customer holding an expired document that carries a
+	financial implication -- under the customer switch (and its POS switch)."""
+	if not customer_rules_on():
+		return
+	from steelforce_custom.backoffice import party_documents
+
+	party_documents.validate_party_at_transaction(doc)
+
+
+def buying_gate(doc, method=None):
+	"""validate on Purchase Order / Invoice / Receipt and Payment Entry: the supplier is complete (Tax ID, phone, email,
+	a document) and holds no expired financial document -- under the switch of the party paid."""
+	party_type = doc.get("party_type") or ("Supplier" if doc.get("supplier") else None)
+	if party_type == "Customer":
+		on = customer_rules_on()
+	else:
+		on = supplier_rules_on()
+	if not on:
+		return
+	from steelforce_custom.backoffice import party_documents, supplier_validation
+
+	if party_type != "Customer":
+		supplier_validation.validate_supplier_at_transaction(doc)
+	party_documents.validate_party_at_transaction(doc)
+
+
+# ─── more sf_trading features, ready behind their own Back Office Settings switch (all off) ─────────────────────
+def _on(fieldname) -> bool:
+	return switches.is_on(fieldname, False)
+
+
+def customer_receivable_account(doc, method=None):
+	"""Customer before_save: a credit customer's own receivable ledger (switch "create_party_accounts"). Off: this
+	site's "Party Account Auto - Customer" server script makes it."""
+	if _on("create_party_accounts"):
+		from steelforce_custom.backoffice import party_accounts
+
+		party_accounts.create_customer_receivable_account(doc, method)
+
+
+def supplier_payable_account(doc, method=None):
+	"""Supplier before_save: the supplier's own payable ledger (switch "create_party_accounts")."""
+	if _on("create_party_accounts"):
+		from steelforce_custom.backoffice import party_accounts
+
+		party_accounts.create_supplier_payable_account(doc, method)
+
+
+def title_case_party(doc, method=None):
+	"""Customer / Supplier: the name and ID in Title Case, acronyms kept (switch "title_case_customers_suppliers"). Off:
+	this site's "Title Case Name" server scripts do it."""
+	if _on("title_case_customers_suppliers"):
+		from steelforce_custom.backoffice import title_case
+
+		title_case.title_case_party(doc, method)
+
+
+def title_case_rename(doc, method=None, old=None, new=None, merge=False):
+	if _on("title_case_customers_suppliers"):
+		from steelforce_custom.backoffice import title_case
+
+		return title_case.title_case_rename(doc, method, old, new, merge)
+
+
+def je_cost_center(doc, method=None):
+	"""Journal Entry: each row's cost centre follows its Branch (switch "je_cost_center_from_branch"; it needs users in
+	Branch Configuration, or every row's cost centre is cleared for the person to pick)."""
+	if _on("je_cost_center_from_branch"):
+		from steelforce_custom.backoffice import journal_entry_cost_center
+
+		journal_entry_cost_center.set_cost_center_from_branch(doc, method)
+
+
+def cost_center_branch(cost_center):
+	"""hr_suite asks which Branch a cost centre belongs to for its payroll journals -- answered while the switch is on."""
+	if _on("je_cost_center_from_branch"):
+		from steelforce_custom.backoffice import journal_entry_cost_center
+
+		return journal_entry_cost_center.cost_center_branch(cost_center)
+	# off: hr_suite's own answer when no app answers -- a Branch named like the cost centre
+	name = frappe.get_cached_value("Cost Center", cost_center, "cost_center_name") if cost_center else None
+	return name if name and frappe.db.exists("Branch", name) else None
+
+
+def employee_transfer_submit(doc, method=None):
+	"""Employee Transfer on_submit: the employee's login moves to the new branch (switch "employee_transfer_moves_user")."""
+	if _on("employee_transfer_moves_user"):
+		from steelforce_custom.backoffice import employee_transfer_access
+
+		employee_transfer_access.on_submit(doc, method)
+
+
+def employee_transfer_cancel(doc, method=None):
+	if _on("employee_transfer_moves_user"):
+		from steelforce_custom.backoffice import employee_transfer_access
+
+		employee_transfer_access.on_cancel(doc, method)
+
+
+def branch_price_list(doc, method=None):
+	"""before_validate: the document priced from its branch's Price List (Branch Configuration) -- switch
+	"branch_price_lists". The branch-limited Item Price part of sf_trading is not copied: it patches ERPNext inside the
+	server process the trading site shares."""
+	if _on("branch_price_lists"):
+		from steelforce_custom.backoffice import branch_price_list as bpl
+
+		bpl.apply_branch_price_list(doc, method)
+
+
+def branch_price_list_guard(doc, method=None):
+	if _on("branch_price_lists"):
+		from steelforce_custom.backoffice import branch_price_list as bpl
+
+		bpl.validate_price_list_allowed(doc, method)
+
+
+# ─── the desk's view of the switches ─────────────────────────────────────────────────────────────────────────────
+DESK_SWITCHES = {
+	"customer_rules": CUSTOMER_SWITCH,
+	"supplier_rules": SUPPLIER_SWITCH,
+	"clear_stock_entry_warehouses": "clear_stock_entry_warehouses",
+	"sf_item_label": "sf_item_label",
+	"je_cost_center_from_branch": "je_cost_center_from_branch",
+	"branch_price_lists": "branch_price_lists",
+}
+
+
+def boot_session(bootinfo):
+	"""The switches the copied screen scripts read (public/js/site_switches.js)."""
+	bootinfo.sfc_switches = {key: _on(field) for key, field in DESK_SWITCHES.items()}
+
+
+def on_settings_update(doc, method=None):
+	"""Back Office Settings saved: the desk reads the switches again at its next load, and the new-master rules of
+	party_documents.py start counting from the moment a master rule switch is first turned on."""
+	frappe.cache.delete_key("bootinfo")
+	if (doc.get(CUSTOMER_SWITCH) or doc.get(SUPPLIER_SWITCH)) and not doc.get("master_rules_from"):
+		frappe.db.set_single_value(doc.doctype, "master_rules_from", frappe.utils.now_datetime(), update_modified=False)

@@ -1,0 +1,285 @@
+{
+ "actions": [],
+ "autoname": "format:CFS-{#####}",
+ "creation": "2026-11-09 12:00:00.000000",
+ "description": "Assumptions behind the Projected Cash Flow report, for one company or branch and one scenario.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "cost_center",
+  "column_break_1",
+  "scenario",
+  "min_cash_balance",
+  "include_overdue",
+  "sales_section",
+  "averaging_months",
+  "sales_growth_pct",
+  "column_break_2",
+  "cash_sales_pct",
+  "collection_days",
+  "growth_section",
+  "growth_by_month",
+  "seasonality_section",
+  "seasonality",
+  "purchase_section",
+  "purchase_pct_of_sales",
+  "column_break_3",
+  "cash_purchase_pct",
+  "spread_section",
+  "payment_spread",
+  "expense_section",
+  "salary_increment_pct",
+  "salary_increment_from",
+  "settlement_salary_months",
+  "column_break_4",
+  "expense_inflation_pct",
+  "vat_rate",
+  "vat_payment_months"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "description": "Leave blank for the whole company; a branch with its own settings uses them.",
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch (Cost Center)",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Base",
+   "fieldname": "scenario",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Scenario",
+   "options": "Base\nBest\nWorst",
+   "reqd": 1
+  },
+  {
+   "description": "A month that closes below this is flagged as a shortfall.",
+   "fieldname": "min_cash_balance",
+   "fieldtype": "Currency",
+   "label": "Minimum Cash Balance",
+   "options": "Company:company:default_currency"
+  },
+  {
+   "default": "1",
+   "description": "Overdue receivables and payables fall in the first projected month; untick to leave them out.",
+   "fieldname": "include_overdue",
+   "fieldtype": "Check",
+   "label": "Include Overdue Items"
+  },
+  {
+   "fieldname": "sales_section",
+   "fieldtype": "Section Break",
+   "label": "Sales"
+  },
+  {
+   "default": "3",
+   "description": "The base: average monthly sales over this many full months before the start month.",
+   "fieldname": "averaging_months",
+   "fieldtype": "Select",
+   "label": "Averaging Period (Months)",
+   "options": "3\n6\n12",
+   "reqd": 1
+  },
+  {
+   "description": "Compounded month on month from the base.",
+   "fieldname": "sales_growth_pct",
+   "fieldtype": "Percent",
+   "label": "Sales Growth % per Month"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "60",
+   "description": "The rest is credit sales, collected after the Collection Days.",
+   "fieldname": "cash_sales_pct",
+   "fieldtype": "Percent",
+   "label": "Cash Sales %"
+  },
+  {
+   "default": "30",
+   "fieldname": "collection_days",
+   "fieldtype": "Int",
+   "label": "Customer Collection Days"
+  },
+  {
+   "fieldname": "growth_section",
+   "fieldtype": "Section Break",
+   "label": "Growth by Month"
+  },
+  {
+   "fieldname": "growth_by_month",
+   "fieldtype": "Table",
+   "label": "Growth by Month",
+   "options": "Cash Flow Growth Month"
+  },
+  {
+   "fieldname": "seasonality_section",
+   "fieldtype": "Section Break",
+   "label": "Seasonality"
+  },
+  {
+   "fieldname": "seasonality",
+   "fieldtype": "Table",
+   "label": "Seasonality",
+   "options": "Cash Flow Seasonality"
+  },
+  {
+   "fieldname": "purchase_section",
+   "fieldtype": "Section Break",
+   "label": "Purchases"
+  },
+  {
+   "default": "85",
+   "fieldname": "purchase_pct_of_sales",
+   "fieldtype": "Percent",
+   "label": "Purchases % of Sales"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "10",
+   "description": "Paid in the month of purchase; the rest follows the Payment Spread.",
+   "fieldname": "cash_purchase_pct",
+   "fieldtype": "Percent",
+   "label": "Cash Purchases %"
+  },
+  {
+   "fieldname": "spread_section",
+   "fieldtype": "Section Break",
+   "label": "Supplier Payment Spread"
+  },
+  {
+   "description": "How credit purchases are paid over the following months; the rows add up to 100%.",
+   "fieldname": "payment_spread",
+   "fieldtype": "Table",
+   "label": "Supplier Payment Spread",
+   "options": "Cash Flow Payment Spread"
+  },
+  {
+   "fieldname": "expense_section",
+   "fieldtype": "Section Break",
+   "label": "Salaries and Expenses"
+  },
+  {
+   "fieldname": "salary_increment_pct",
+   "fieldtype": "Percent",
+   "label": "Salary Increment %"
+  },
+  {
+   "fieldname": "salary_increment_from",
+   "fieldtype": "Date",
+   "label": "Increment Effective From"
+  },
+  {
+   "default": "1",
+   "description": "End of service and leave settlement estimated for an employee whose Relieving Date falls in the period.",
+   "fieldname": "settlement_salary_months",
+   "fieldtype": "Float",
+   "label": "Settlement per Leaver (Months of Salary)"
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "expense_inflation_pct",
+   "fieldtype": "Percent",
+   "label": "Expense Inflation %"
+  },
+  {
+   "default": "10",
+   "fieldname": "vat_rate",
+   "fieldtype": "Percent",
+   "label": "VAT Rate %"
+  },
+  {
+   "default": "Jan,Apr,Jul,Oct",
+   "description": "Each payment covers the quarter before it.",
+   "fieldname": "vat_payment_months",
+   "fieldtype": "Data",
+   "label": "VAT Paid In (Months)"
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "Cash Flow Projection Settings",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Finance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1
+  }
+ ],
+ "search_fields": "company,cost_center,scenario",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company",
+ "track_changes": 1
+}

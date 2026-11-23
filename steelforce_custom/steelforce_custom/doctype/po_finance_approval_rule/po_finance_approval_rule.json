@@ -1,0 +1,162 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:rule_name",
+ "creation": "2026-11-12 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_name",
+  "enabled",
+  "priority",
+  "conditions_section",
+  "company",
+  "branch",
+  "column_break_1",
+  "over_max_reorder",
+  "grand_total_above",
+  "approver_section",
+  "approver_type",
+  "approver",
+  "column_break_2",
+  "allow_self_approval"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule_name",
+   "fieldtype": "Data",
+   "label": "Rule Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "default": "0",
+   "in_list_view": 1,
+   "description": "When more than one rule matches a Purchase Order, the one with the lowest number is used."
+  },
+  {
+   "fieldname": "conditions_section",
+   "fieldtype": "Section Break",
+   "label": "When an Order Needs This Approval",
+   "description": "Every condition set here must hold. Leave Company or Branch blank for all."
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "over_max_reorder",
+   "fieldtype": "Check",
+   "label": "Over Maximum Reorder Level",
+   "default": "1",
+   "description": "The order takes an item past the Maximum Level of its warehouse (Item > Auto Re-order)."
+  },
+  {
+   "fieldname": "grand_total_above",
+   "fieldtype": "Currency",
+   "label": "Order Total Above",
+   "description": "The order's Grand Total (company currency) is above this amount. Leave 0 for any amount."
+  },
+  {
+   "fieldname": "approver_section",
+   "fieldtype": "Section Break",
+   "label": "Who Approves"
+  },
+  {
+   "fieldname": "approver_type",
+   "fieldtype": "Select",
+   "label": "Approver Type",
+   "options": "Role\nUser",
+   "default": "Role",
+   "reqd": 1
+  },
+  {
+   "fieldname": "approver",
+   "fieldtype": "Dynamic Link",
+   "label": "Approver",
+   "options": "approver_type",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The role (anybody holding it) or the user who approves or rejects the order at Pending Finance."
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_self_approval",
+   "fieldtype": "Check",
+   "label": "Allow Self Approval",
+   "default": "0",
+   "description": "Let the person who raised the order approve it here."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "PO Finance Approval Rule",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "priority",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "rule_name"
+}

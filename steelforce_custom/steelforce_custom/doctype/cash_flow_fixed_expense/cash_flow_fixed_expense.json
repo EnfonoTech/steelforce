@@ -1,0 +1,161 @@
+{
+ "actions": [],
+ "autoname": "format:CFE-{#####}",
+ "creation": "2026-11-09 12:00:00.000000",
+ "description": "A recurring or one-off expense the Projected Cash Flow report pays out.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "expense_head",
+  "basis",
+  "amount",
+  "frequency",
+  "column_break_1",
+  "company",
+  "cost_center",
+  "gl_account",
+  "start_date",
+  "end_date",
+  "disabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "expense_head",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Expense Head",
+   "options": "Rent\nUtilities\nTelephone\nTransport / Fuel\nVehicle Maintenance\nOther",
+   "reqd": 1
+  },
+  {
+   "default": "Fixed Amount",
+   "fieldname": "basis",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Basis",
+   "options": "Fixed Amount\nAvg Last 3 Months",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.basis=='Fixed Amount'",
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount",
+   "mandatory_depends_on": "eval:doc.basis=='Fixed Amount'",
+   "options": "Company:company:default_currency"
+  },
+  {
+   "default": "Monthly",
+   "fieldname": "frequency",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Frequency",
+   "options": "Monthly\nQuarterly\nAnnual\nOne-off",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Branch (Cost Center)",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "gl_account",
+   "fieldtype": "Link",
+   "label": "GL Account",
+   "options": "Account",
+   "reqd": 1
+  },
+  {
+   "description": "The first payment; Quarterly and Annual repeat from this month, on this day (the cheque date).",
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled"
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "Cash Flow Fixed Expense",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Finance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "expense_head",
+ "track_changes": 1
+}

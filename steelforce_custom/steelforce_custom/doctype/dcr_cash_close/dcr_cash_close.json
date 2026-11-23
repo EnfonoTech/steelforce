@@ -1,0 +1,235 @@
+{
+ "actions": [],
+ "autoname": "format:DCC-{YYYY}-{#####}",
+ "creation": "2026-11-06 14:00:00.000000",
+ "description": "One branch's day closed on the DCR: the cash it closed with, the float it keeps, what it owes the bank and what it has banked.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "cost_center",
+  "branch",
+  "column_break_1",
+  "date",
+  "status",
+  "deposit_due_by",
+  "figures_section",
+  "closing_cash",
+  "previous_undeposited",
+  "cash_float",
+  "column_break_2",
+  "amount_to_deposit",
+  "amount_due",
+  "cash_deposited",
+  "difference",
+  "difference_reason",
+  "escalation_section",
+  "last_reminder_on",
+  "days_overdue"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Branch (Cost Center)",
+   "options": "Cost Center",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Branch",
+   "options": "Branch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "DCR Date",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "Pending",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Pending\nDeposited\nShort\nExcess\nOverdue\nBank Confirmed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deposit_due_by",
+   "fieldtype": "Datetime",
+   "label": "Deposit Due By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "figures_section",
+   "fieldtype": "Section Break",
+   "label": "Cash"
+  },
+  {
+   "fieldname": "closing_cash",
+   "fieldtype": "Currency",
+   "label": "Closing Cash",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "description": "Cash of earlier days not yet banked. It is already inside the Closing Cash.",
+   "fieldname": "previous_undeposited",
+   "fieldtype": "Currency",
+   "label": "Previous Undeposited",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cash_float",
+   "fieldtype": "Currency",
+   "label": "Fixed Float",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Closing Cash less the Fixed Float: everything the branch should bank, earlier days included.",
+   "fieldname": "amount_to_deposit",
+   "fieldtype": "Currency",
+   "label": "Amount to Deposit",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "description": "Amount to Deposit less Previous Undeposited: the cash this day added, which its deposits settle. Earlier days' cash stays on their own closes.",
+   "fieldname": "amount_due",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "This Day's Cash to Bank",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cash_deposited",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Cash Deposited",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "description": "Cash Deposited minus This Day's Cash to Bank: negative is short, positive is excess.",
+   "fieldname": "difference",
+   "fieldtype": "Currency",
+   "label": "Difference",
+   "options": "Company:company:default_currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "difference_reason",
+   "fieldtype": "Small Text",
+   "label": "Difference Reason",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "escalation_section",
+   "fieldtype": "Section Break",
+   "label": "Reminders"
+  },
+  {
+   "fieldname": "last_reminder_on",
+   "fieldtype": "Date",
+   "label": "Last Reminder On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "days_overdue",
+   "fieldtype": "Int",
+   "label": "Days Overdue",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "DCR Cash Close",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Branch Head",
+   "share": 1
+  }
+ ],
+ "search_fields": "cost_center,date,status",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "cost_center",
+ "track_changes": 1
+}

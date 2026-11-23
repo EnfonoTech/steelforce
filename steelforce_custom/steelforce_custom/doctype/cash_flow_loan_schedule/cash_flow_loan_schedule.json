@@ -1,0 +1,123 @@
+{
+ "actions": [],
+ "autoname": "format:CFL-{#####}",
+ "creation": "2026-11-09 12:00:00.000000",
+ "description": "A bank loan or Ijara and the instalments it is repaid in.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "lender",
+  "loan_type",
+  "column_break_1",
+  "company",
+  "cost_center",
+  "instalments_section",
+  "instalments"
+ ],
+ "fields": [
+  {
+   "fieldname": "lender",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Lender",
+   "reqd": 1
+  },
+  {
+   "default": "Loan",
+   "fieldname": "loan_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Type",
+   "options": "Loan\nIjara"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Branch (Cost Center)",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "instalments_section",
+   "fieldtype": "Section Break",
+   "label": "Instalments"
+  },
+  {
+   "fieldname": "instalments",
+   "fieldtype": "Table",
+   "label": "Instalments",
+   "options": "Cash Flow Loan Instalment",
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "Cash Flow Loan Schedule",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Finance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "lender",
+ "track_changes": 1
+}

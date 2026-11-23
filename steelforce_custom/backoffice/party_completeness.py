@@ -1,0 +1,194 @@
+# steelforce_custom/backoffice/party_completeness.py
+"""Mandatory-field rule for Customer, B2B only (B2B = is_b2b_customer, a VAT Registration Number
+on file -- NOT customer_type, since 2026-09-26's second correction below).
+
+Scoped to Customer only, deliberately. The client's own words split the rule by B2C/B2B, which are
+Customer-side terms -- Supplier has no Individual/Company distinction at all (its own `supplier_type`
+is a link to a Supplier Type master such as "Distributor" or "Local", not a party-kind flag), and
+Supplier does not yet carry CR/VAT custom fields the way Customer does. Extending this rule to
+Supplier is a real, separate ask (the Excel tracker's "Masters" item names Supplier too) but needs
+its own fields added first and its own confirmation of which fields apply -- out of scope for this
+pass rather than guessed at here.
+
+One rule, called from two places, so the client's own requirement -- "must apply to EXISTING
+customers too, not just new ones" -- is actually met:
+
+1. Customer ``validate`` (this module) checks the two fields that live directly on the master:
+   Commercial Registration number and VAT Registration number, for a B2B customer (is_b2b_customer).
+   These can be checked the moment the master itself is saved, with no ``is_new()`` guard, so
+   editing an already-existing incomplete customer is blocked exactly like creating a new one.
+2. Sales Invoice / Sales Order ``validate`` (sales_order_governance.py) additionally checks that the
+   customer has a linked Contact carrying a phone number -- the B2C "mobile number" half of the
+   rule, and the B2B "contact number" half. This CANNOT be checked inside Customer's own ``validate``
+   on a first save: core creates the linked Contact/Address in a follow-up call, after the Customer's
+   own insert has already committed, so a ``validate``/``after_insert`` hook on Customer never sees
+   it (the account's own trap notes call this out: a Customer ``after_insert`` hook can never see
+   the Address/Contact core is about to create). Checking at the *transaction* instead sidesteps the
+   ordering problem entirely, and doubles as the "block billing on missing data, for existing records
+   too" requirement (GS Issue 20).
+
+Field-list note: the 09-22 client call gave B2B as CR + VAT + one contact number. A separately
+relayed point (the account's own "W9") asked for a broader list on existing B2B customers -- CR +
+email + two contact numbers + attachment -- but only for the *credit-customer* subset per the same
+call's Issue 13. That broader list is deliberately NOT enforced by this module yet: it is still an
+open question for the client. Only the narrower, undisputed rule below is enforced here.
+"""
+
+from __future__ import annotations
+
+import frappe
+from frappe import _
+from frappe.utils import cint, cstr, flt
+
+CR_FIELD = "custom_commercial_registration_number"
+VAT_FIELD = "custom_vat_registration_number"
+
+STATUS_FIELDS = ("is_frozen", "disabled")
+
+
+def _before_save(doc):
+	"""The saved copy of a document being edited, or None (a new document, or a plain object)."""
+	getter = getattr(doc, "get_doc_before_save", None)
+	return getter() if callable(getter) else None
+
+
+def status_flipped(doc) -> bool:
+	"""is_frozen or disabled was switched in this save, either way. Turning a customer back ON is as
+	much a status save as turning it off: the doc then reads 0 in both, so the truthy check in
+	only_status_fields_changed alone would hold it to every master rule again.
+
+	Only these two single Check fields are compared against the saved copy, never the rest of the
+	document -- the whole-document diff is what kept producing false blocks (see the note below)."""
+	before = _before_save(doc)
+	return before is not None and any(cint(before.get(f)) != cint(doc.get(f)) for f in STATUS_FIELDS)
+
+
+def _limit_signature(rows) -> list:
+	"""A Credit Limits table as (company, limit, bypass) per row, in a fixed order: a row added,
+	removed or edited changes it, a re-ordering does not."""
+	return sorted(
+		(cstr(row.get("company")), flt(row.get("credit_limit"), 3), cint(row.get("bypass_credit_limit_check")))
+		for row in rows or []
+	)
+
+
+def credit_limits_changed(doc) -> bool:
+	"""The Credit Limits table of this Customer differs from what was saved. Only that child table is
+	compared -- a handful of fields on one table, not the whole master -- so none of the diff traps
+	below apply."""
+	if doc.doctype != "Customer":
+		return False
+	before = _before_save(doc)
+	if before is None:
+		return False
+	return _limit_signature(doc.get("credit_limits")) != _limit_signature(before.get("credit_limits"))
+
+
+def skips_completeness(doc) -> bool:
+	"""A save that asks the master for none of its completeness rules (CR for a B2B customer, the VAT
+	document, the new-master details): a disabled / frozen customer (or one being switched either way),
+	and a change to the Credit Limits table. Client call 2026-11-03: those saves must go through however
+	incomplete the master is; what is still missing is held back at Send for Approval and at the
+	transaction, where the credit-customer gate already refuses it.
+
+	The checks on the credit limit itself (a Branch Access row, the branch sub-limits) are NOT part of
+	this: they use only_status_fields_changed alone."""
+	return only_status_fields_changed(doc) or credit_limits_changed(doc)
+
+
+def only_status_fields_changed(doc) -> bool:
+	"""True if this save is freezing or disabling the customer -- is_frozen or disabled is
+	currently truthy on the in-memory doc -- or switching either one (status_flipped).
+
+	Shared by every one of this app's own Customer-validate gates (this module's own
+	validate_company_fields, customer_override.validate, customer_permission's two credit-limit
+	checks) so a frozen/disabled customer is never blocked by ANY of them -- only by core Frappe's
+	own native validation (e.g. a genuinely mandatory field with no value anywhere), which this
+	does not and cannot touch.
+
+	Client call, 2026-09-27, fifth round on this same live bug: earlier versions tried to prove
+	"nothing ELSE changed in this same save" via a field-by-field diff against
+	get_doc_before_save() -- correct in spirit, but an unbounded source of false blocks in
+	practice: `default_commission_rate` (int-vs-float), then `mobile_no` (a fetch_from field's
+	onload-computed value never matching the raw before-save fetch), then a live broad sweep
+	across 240 real prod customers still found ~20 more blocked the same way with no diff this
+	function's own diagnostics could find at all. The client's actual requirement is simpler and
+	more permissive than "only status changed": a frozen/disabled customer's master must be
+	saveable REGARDLESS of what else is being edited in the same save -- so this is now a plain
+	truthy check on is_frozen/disabled, nothing else, with no dependency on
+	get_doc_before_save()/load_doc_before_save() at all.
+
+	2026-11-03: a customer being switched BACK on was refused every master rule (both flags read 0
+	by then), and the form still marked Payment Terms / the document required. The two flags alone
+	are now also compared against the saved copy (status_flipped) -- still no diff of anything else.
+	"""
+	return bool(cint(doc.get("is_frozen")) or cint(doc.get("disabled")) or status_flipped(doc))
+
+
+def is_b2b_customer(doc_or_customer) -> bool:
+	"""B2B iff a VAT Registration Number is on file. customer_type is NOT consulted (client
+	correction, 2026-09-26, after live UAT test: "Havelock One Interiors WLL" is customer_type
+	"Company" with a blank VAT Registration Number and was still showing as B2B in the quick-edit
+	dialog -- the client wants VAT presence to be the sole signal, not an OR with customer_type).
+
+	This DOES narrow behaviour versus the prior widened version: a Company-type customer with no
+	VAT filled in now reads as B2C here (missing_b2b_phone_requirements no longer demands a 2nd
+	contact number for it, and the quick-edit dialog no longer shows the CR/VAT section for it)
+	until VAT is filled in. missing_company_fields below now ALSO keys off this same function
+	(second correction, same day: Havelock kept failing that check too, right after this one was
+	narrowed, because it was still gated on customer_type=="Company" alone -- the client's call was
+	that the two rules should agree, not that this one is special) -- so the gap is closed rather
+	than "self-closing" once VAT is entered.
+
+	Accepts either a customer name (str) or an already-loaded Customer doc/dict -- callers that
+	already hold the doc (e.g. a validate hook) should pass it directly rather than pay for a
+	second query."""
+	if isinstance(doc_or_customer, str):
+		vat = frappe.db.get_value("Customer", doc_or_customer, VAT_FIELD)
+	else:
+		vat = doc_or_customer.get(VAT_FIELD)
+
+	return bool(cstr(vat).strip())
+
+
+def missing_company_fields(doc) -> list[str]:
+	"""For a B2B customer (is_b2b_customer -- a VAT Registration Number on file): is Commercial
+	Registration Number also blank. Empty list = complete or not B2B.
+
+	2026-09-26, second correction: this used to gate on customer_type=="Company" alone, independent
+	of is_b2b_customer -- which is exactly what let "Havelock One Interiors WLL" (customer_type
+	Company, blank VAT) keep failing this check right after is_b2b_customer above was narrowed to
+	VAT-only. The client's call: the two rules must agree -- a customer_type "Company" with no VAT
+	on file is B2C everywhere now, not just for the phone-count rule. VAT itself can never appear in
+	the returned list any more -- having VAT on file is the gate itself -- so this only ever reports
+	CR being blank.
+	"""
+	if not is_b2b_customer(doc):
+		return []
+
+	if not cstr(doc.get(CR_FIELD)).strip():
+		return [_("Commercial Registration Number")]
+	return []
+
+
+def validate_company_fields(doc, _method=None):
+	"""Customer validate: refuse to save a B2B customer (VAT on file) missing CR.
+
+	Applies to an existing record being edited exactly as much as a new one -- there is no
+	``is_new()`` guard -- which is what the client asked for ("must apply to EXISTING customers
+	too... fill first, then entry passes"). Skipped outright whenever the customer is being frozen
+	or disabled (or switched either way), or whenever its Credit Limits table is being changed --
+	see skips_completeness.
+	"""
+	if skips_completeness(doc):
+		return
+
+	missing = missing_company_fields(doc)
+	if not missing:
+		return
+
+	label = doc.name or doc.get("customer_name")
+	frappe.throw(
+		_("Customer %s is missing required field(s): %s") % (label, ", ".join(missing)),
+		title=_("Mandatory Fields Missing"),
+	)

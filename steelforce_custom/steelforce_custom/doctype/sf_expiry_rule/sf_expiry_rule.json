@@ -1,0 +1,272 @@
+{
+ "actions": [],
+ "creation": "2026-11-10 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_name",
+  "enabled",
+  "column_break_head",
+  "category",
+  "document_label",
+  "section_where",
+  "source_doctype",
+  "child_table",
+  "date_field",
+  "column_break_where",
+  "title_field",
+  "label_field",
+  "number_field",
+  "section_filters",
+  "filters",
+  "row_filters",
+  "section_window",
+  "days_before",
+  "days_after",
+  "column_break_window",
+  "keep_until_renewed",
+  "days_ahead_field",
+  "grace_days_field",
+  "section_remind",
+  "bell_policy",
+  "milestones",
+  "column_break_remind",
+  "responsible_field",
+  "notify_owner",
+  "section_try",
+  "try_html"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule_name",
+   "fieldtype": "Data",
+   "label": "Rule Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "What the people see, for example \"Customer supporting documents\" or \"Employee Iqama\"."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Group",
+   "default": "Other",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Customers and Suppliers\nStock and Items\nSales\nFleet\nStaff\nOther",
+   "description": "Only for sorting the list in the Updates Hub."
+  },
+  {
+   "fieldname": "document_label",
+   "fieldtype": "Data",
+   "label": "Document Label",
+   "description": "Shown on each card, for example \"Iqama\" or \"Insurance\". Leave empty to use the field below that names the kind of document, or the rule name."
+  },
+  {
+   "fieldname": "section_where",
+   "fieldtype": "Section Break",
+   "label": "Where the expiry date is kept"
+  },
+  {
+   "fieldname": "source_doctype",
+   "fieldtype": "Link",
+   "label": "Master or Document",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The DocType whose records carry the date: Customer, Supplier, Item, Employee, Batch ..."
+  },
+  {
+   "fieldname": "child_table",
+   "fieldtype": "Autocomplete",
+   "label": "Table on it",
+   "description": "Only when the date is a row in a table of that DocType (Customer > Supporting Documents). Leave empty when the date is a field of the record itself."
+  },
+  {
+   "fieldname": "date_field",
+   "fieldtype": "Autocomplete",
+   "label": "Expiry Date Field",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "A Date field, on the table row when a table is chosen, else on the record."
+  },
+  {
+   "fieldname": "column_break_where",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "title_field",
+   "fieldtype": "Autocomplete",
+   "label": "Name Field of the Record",
+   "description": "What names the record on the card (Customer Name ...). Empty: the DocType's own title, else its ID."
+  },
+  {
+   "fieldname": "label_field",
+   "fieldtype": "Autocomplete",
+   "label": "Kind-of-document Field",
+   "description": "Optional. A field naming the kind of document, for example Document Type on a supporting-document row."
+  },
+  {
+   "fieldname": "number_field",
+   "fieldtype": "Autocomplete",
+   "label": "Number Field",
+   "description": "Optional. The document's own number (licence number, policy no ...)."
+  },
+  {
+   "fieldname": "section_filters",
+   "fieldtype": "Section Break",
+   "label": "Only these records",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "filters",
+   "fieldtype": "Code",
+   "label": "Record Filters",
+   "options": "JSON",
+   "description": "Optional, on the record. Example: [[\"disabled\", \"=\", 0]]"
+  },
+  {
+   "fieldname": "row_filters",
+   "fieldtype": "Code",
+   "label": "Row Filters",
+   "options": "JSON",
+   "depends_on": "eval:doc.child_table",
+   "description": "Optional, on the table row. Example: [[\"validate_expiry\", \"=\", 1]]"
+  },
+  {
+   "fieldname": "section_window",
+   "fieldtype": "Section Break",
+   "label": "When it shows up"
+  },
+  {
+   "fieldname": "days_before",
+   "fieldtype": "Int",
+   "label": "Show This Many Days Before Expiry",
+   "description": "0 = the value in Back Office Settings > Supporting Document Expiry Reminders."
+  },
+  {
+   "fieldname": "days_after",
+   "fieldtype": "Int",
+   "label": "Keep Showing This Many Days After Expiry",
+   "description": "0 = the value in Back Office Settings. Ignored when \"Keep Until Renewed\" is ticked."
+  },
+  {
+   "fieldname": "column_break_window",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "keep_until_renewed",
+   "fieldtype": "Check",
+   "label": "Keep Until Renewed",
+   "description": "An expired document stays in the Updates Hub until its date is changed."
+  },
+  {
+   "fieldname": "days_ahead_field",
+   "fieldtype": "Autocomplete",
+   "label": "Row's Own Days-Before Field",
+   "description": "Optional. A number on the row (or record) that overrides \"Show This Many Days Before\" for that row alone."
+  },
+  {
+   "fieldname": "grace_days_field",
+   "fieldtype": "Autocomplete",
+   "label": "Row's Own Days-After Field",
+   "description": "Optional. The same for \"Keep Showing After\"."
+  },
+  {
+   "fieldname": "section_remind",
+   "fieldtype": "Section Break",
+   "label": "Reminders"
+  },
+  {
+   "fieldname": "bell_policy",
+   "fieldtype": "Select",
+   "label": "Bell and E-mail",
+   "default": "On milestones",
+   "options": "On milestones\nEvery day",
+   "description": "The Updates Hub always lists the document. This is how often the bell (and the e-mail, where the access allows it) mentions it."
+  },
+  {
+   "fieldname": "milestones",
+   "fieldtype": "Data",
+   "label": "Milestones (days left)",
+   "default": "30,15,7,3,1,0",
+   "depends_on": "eval:doc.bell_policy=='On milestones'",
+   "description": "Days before expiry on which to remind. After expiry: every day for a week, then once a week."
+  },
+  {
+   "fieldname": "column_break_remind",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "responsible_field",
+   "fieldtype": "Data",
+   "label": "Responsible Person Field",
+   "description": "Optional. A field holding a User: owner, or user_id, or employee.user_id for the user of a linked Employee."
+  },
+  {
+   "fieldname": "notify_owner",
+   "fieldtype": "Check",
+   "label": "Tell the Responsible Person",
+   "depends_on": "eval:doc.responsible_field",
+   "description": "That person sees their own records here whatever the access lists say."
+  },
+  {
+   "fieldname": "section_try",
+   "fieldtype": "Section Break",
+   "label": "Try it"
+  },
+  {
+   "fieldname": "try_html",
+   "fieldtype": "HTML",
+   "label": "Try it"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "SF Expiry Rule",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:rule_name",
+ "naming_rule": "By fieldname",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Expiry Manager",
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "title_field": "rule_name"
+}
