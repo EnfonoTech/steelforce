@@ -4,3 +4,5 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+# the referenced document's date on the Payment Entry reference rows that already exist -- see backoffice/payment_entry_reference_date.py
+steelforce_custom.patches.backfill_payment_reference_date

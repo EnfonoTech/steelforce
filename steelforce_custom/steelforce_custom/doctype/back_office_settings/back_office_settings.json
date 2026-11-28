@@ -1,0 +1,868 @@
+{
+ "actions": [],
+ "creation": "2026-08-24 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sales_tab",
+  "sales_return_section",
+  "restrict_sales_return",
+  "sales_return_days",
+  "sales_return_days_from",
+  "sales_return_overrides",
+  "si_return_approval_section",
+  "si_return_approval_enabled",
+  "si_return_amount_restriction",
+  "si_return_approval_threshold",
+  "si_return_requires_workflow",
+  "open_items_section",
+  "open_items_cutover_date",
+  "selling_branch_section",
+  "require_branch_on_selling_documents",
+  "purchasing_tab",
+  "supplier_validation_section",
+  "enforce_supplier_completeness",
+  "procurement_flow_section",
+  "allow_rfq_without_material_request",
+  "allow_quotation_without_rfq",
+  "procurement_flow_column_break",
+  "allow_direct_purchase_order",
+  "po_procurement_section",
+  "purchase_order_rules",
+  "purchase_receipt_section",
+  "disable_purchase_receipt",
+  "purchase_receipt_bypass",
+  "po_stock_count_section",
+  "require_po_stock_count",
+  "po_finance_approval_section",
+  "po_finance_approval",
+  "landed_cost_section",
+  "landed_cost_require_on_lcv",
+  "landed_cost_column_break",
+  "landed_cost_require_on_purchase",
+  "landed_cost_require_with_import",
+  "small_import_section",
+  "small_import_limits",
+  "masters_tab",
+  "master_rules_section",
+  "master_rules_from",
+  "master_approval_section",
+  "master_approval_customer",
+  "master_approval_b2b",
+  "master_approval_supplier",
+  "master_approval_item",
+  "master_approval_column_break",
+  "master_approval_strict",
+  "master_approval_from",
+  "master_change_section",
+  "change_approval_customer",
+  "change_approval_supplier",
+  "change_approval_column_break",
+  "change_approval_item",
+  "change_approval_account",
+  "credit_customer_approval_overrides",
+  "document_expiry_section",
+  "document_expiry_before_days",
+  "document_expiry_after_days",
+  "names_and_numbers_section",
+  "title_case_masters",
+  "suggest_similar_masters",
+  "names_and_numbers_column_break",
+  "number_new_accounts",
+  "item_master_section",
+  "uppercase_item_master",
+  "supporting_documents_section",
+  "supporting_document_rules",
+  "supporting_documents_column_break",
+  "supporting_documents_from",
+  "supporting_document_alert",
+  "asset_tracking_section",
+  "asset_tracking_defaults",
+  "accounting_tab",
+  "payment_entry_section",
+  "require_voucher_on_payment_entry",
+  "pdc_cheques_stay_in_draft",
+  "cash_flow_statement_section",
+  "cash_flow_account_map",
+  "report_speed_section",
+  "fast_financial_statements",
+  "report_search_section",
+  "keep_account_links_on_search",
+  "system_entries_section",
+  "skip_approval_for_system_entries",
+  "journal_valuation_section",
+  "require_reference_on_valuation_accounts",
+  "branch_cash_banking_section",
+  "enable_branch_cash_banking",
+  "support_tab",
+  "tickets_section",
+  "ticket_auto_close_days",
+  "optional_features_tab",
+  "optional_sales_section",
+  "check_minimum_selling_price",
+  "branch_price_lists",
+  "optional_masters_section",
+  "apply_customer_master_rules",
+  "apply_customer_rules_from_pos",
+  "apply_supplier_master_rules",
+  "optional_masters_column_break",
+  "create_party_accounts",
+  "title_case_customers_suppliers",
+  "optional_stock_section",
+  "clear_stock_entry_warehouses",
+  "sf_item_label",
+  "fixed_stock_reconciliation_account",
+  "optional_branches_section",
+  "je_cost_center_from_branch",
+  "employee_transfer_moves_user",
+  "optional_companies_section",
+  "alternative_cost_centers",
+  "inter_company_invoices",
+  "optional_alerts_section",
+  "overdue_invoice_alerts",
+  "negate_return_quantities"
+ ],
+ "fields": [
+  {
+   "fieldname": "sales_tab",
+   "fieldtype": "Tab Break",
+   "label": "Sales"
+  },
+  {
+   "fieldname": "sales_return_section",
+   "fieldtype": "Section Break",
+   "label": "Sales Return Window",
+   "hidden": 1
+  },
+  {
+   "default": "0",
+   "description": "Refuse a Sales Return raised outside the window below. Off, and nothing changes.",
+   "fieldname": "restrict_sales_return",
+   "fieldtype": "Check",
+   "label": "Restrict Creating Sales Returns"
+  },
+  {
+   "default": "0",
+   "depends_on": "restrict_sales_return",
+   "description": "How many days a return may still be raised within. 0 allows the same day only.",
+   "fieldname": "sales_return_days",
+   "fieldtype": "Int",
+   "label": "Days Allowed for a Return"
+  },
+  {
+   "default": "Original Invoice Date",
+   "depends_on": "restrict_sales_return",
+   "description": "Counted from the invoice being returned (the usual retail rule), or from today back to the return's own posting date.",
+   "fieldname": "sales_return_days_from",
+   "fieldtype": "Select",
+   "label": "Count the Days From",
+   "options": "Original Invoice Date\nReturn Posting Date"
+  },
+  {
+   "depends_on": "restrict_sales_return",
+   "description": "Roles or users who may raise a return past the window anyway. Administrator always may.",
+   "fieldname": "sales_return_overrides",
+   "fieldtype": "Table",
+   "label": "Allowed to Override",
+   "options": "SF Override Entry"
+  },
+  {
+   "fieldname": "si_return_approval_section",
+   "fieldtype": "Section Break",
+   "label": "Sales Return Approval",
+   "hidden": 1
+  },
+  {
+   "default": "0",
+   "description": "Send Sales Invoice returns through the PM Workflow for Sales Invoice instead of letting them be submitted directly. While this is on, that workflow governs returns only — ordinary invoices keep their own Submit button.",
+   "fieldname": "si_return_approval_enabled",
+   "fieldtype": "Check",
+   "label": "Sales Return Approval Enabled"
+  },
+  {
+   "default": "1",
+   "depends_on": "si_return_approval_enabled",
+   "description": "Only returns above the threshold need approval. Off, and every return does.",
+   "fieldname": "si_return_amount_restriction",
+   "fieldtype": "Check",
+   "label": "Restrict by Return Amount"
+  },
+  {
+   "default": "500",
+   "depends_on": "eval:doc.si_return_approval_enabled && doc.si_return_amount_restriction",
+   "description": "In company currency. A return of this amount or less is submitted directly; above it, approval is required.",
+   "fieldname": "si_return_approval_threshold",
+   "fieldtype": "Currency",
+   "label": "Approval Threshold"
+  },
+  {
+   "default": "1",
+   "depends_on": "si_return_approval_enabled",
+   "description": "Refuse a return that needs approval when no active PM Workflow covers Sales Invoice, instead of letting it through unapproved. Untick only while a workflow is being set up.",
+   "fieldname": "si_return_requires_workflow",
+   "fieldtype": "Check",
+   "label": "PM Workflow Approval Mandatory Above the Threshold"
+  },
+  {
+   "fieldname": "open_items_section",
+   "fieldtype": "Section Break",
+   "label": "Open Items"
+  },
+  {
+   "description": "The four open item reports ignore documents posted before this date. Everything earlier belongs to the system this site was migrated from and was settled there, so a receipt or an invoice left looking open by the import is not a real open item. Leave it empty and every document ever raised is considered.",
+   "fieldname": "open_items_cutover_date",
+   "fieldtype": "Date",
+   "label": "Consider Open Items From"
+  },
+  {
+   "fieldname": "selling_branch_section",
+   "fieldtype": "Section Break",
+   "label": "Branch on Selling Documents",
+   "hidden": 1
+  },
+  {
+   "default": "1",
+   "description": "A Quotation or a Sales Order cannot be saved with no Branch. The minimum selling price (an Item Price may be limited to some branches), the branch's Price List and the branch-wise reports all depend on it. A blank Branch is first taken from the document's warehouse; one still blank is refused, for every user. An order to an internal (inter-company) customer is exempt. Unticked, a Quotation or Sales Order may be saved with no Branch, as before.",
+   "fieldname": "require_branch_on_selling_documents",
+   "fieldtype": "Check",
+   "label": "Require a Branch on Quotation and Sales Order"
+  },
+  {
+   "fieldname": "purchasing_tab",
+   "fieldtype": "Tab Break",
+   "label": "Purchasing"
+  },
+  {
+   "fieldname": "supplier_validation_section",
+   "fieldtype": "Section Break",
+   "label": "Supplier Validation"
+  },
+  {
+   "default": "0",
+   "description": "When ticked, a Company supplier needs a Tax ID and every supplier a file attached, and no buying document or supplier payment can be saved while the supplier lacks a Tax ID, phone, email or an attached file. Applies to existing suppliers too, with no bypass, so complete the supplier data first (Supplier Validation Gaps) and tick this after.",
+   "fieldname": "enforce_supplier_completeness",
+   "fieldtype": "Check",
+   "label": "Enforce Supplier Completeness"
+  },
+  {
+   "fieldname": "procurement_flow_section",
+   "fieldtype": "Section Break",
+   "label": "Procurement Flow",
+   "description": "The buying chain is Material Request, Request for Quotation, Supplier Quotation, Purchase Order, and no step is skipped. Each tick below opens one gap in it. All are off: a Request for Quotation needs a Material Request, a Supplier Quotation needs a Request for Quotation, and a Purchase Order needs all three (verbal orders and internal suppliers excepted)."
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_rfq_without_material_request",
+   "fieldtype": "Check",
+   "label": "Allow a Request for Quotation Without a Material Request"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_quotation_without_rfq",
+   "fieldtype": "Check",
+   "label": "Allow a Supplier Quotation Without a Request for Quotation",
+   "description": "Also allows a Supplier Quotation made straight from a Material Request."
+  },
+  {
+   "fieldname": "procurement_flow_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_direct_purchase_order",
+   "fieldtype": "Check",
+   "label": "Allow a Purchase Order Without the Whole Chain",
+   "description": "Switches off the Material Request, Request for Quotation and Supplier Quotation check on every Purchase Order, whatever the amount. The per-company Purchase Order Rules below then apply alone."
+  },
+  {
+   "fieldname": "po_procurement_section",
+   "fieldtype": "Section Break",
+   "label": "Purchase Order Procurement Rules"
+  },
+  {
+   "fieldname": "purchase_order_rules",
+   "fieldtype": "Table",
+   "label": "Purchase Order Rules, by Company",
+   "options": "SF Purchase Order Rule",
+   "description": "A local Purchase Order above the row's amount, and an import (a foreign currency) of any amount, cannot be saved or submitted unless every line comes from a submitted Purchase Material Request that has one Request for Quotation raised from it, with enough Supplier Quotations on it (3 for a local order, 2 for an import, as set in the row): Material Request, then Request for Quotation, then Supplier Quotations, then the Purchase Order made from the chosen quotation. A local order up to the amount needs none of that. An order marked Verbal (No Quotation) is exempt from all of it while the row's Verbal Exempt is ticked. One row per company: a company with no row, or a row with Enforce unticked, is not held to the rules, so adding a row is what switches them on. A duplicated order does not keep its links, so duplicating is no way round the rule; an amended order keeps them. Orders to an internal (inter-company) supplier are not held to it."
+  },
+  {
+   "fieldname": "purchase_receipt_section",
+   "fieldtype": "Section Break",
+   "label": "Purchase Receipt (GRN)"
+  },
+  {
+   "default": "0",
+   "description": "When ticked, no new Purchase Receipt can be made and no existing one can be edited, submitted, cancelled or deleted, and goods come in through the Purchase Invoice (Update Stock) instead. Receipts already made stay visible everywhere (lists, links, a Purchase Order's connections, reports) and can still be billed from and costed by a Landed Cost Voucher. Only the roles and users below, and Administrator, are exempt.",
+   "fieldname": "disable_purchase_receipt",
+   "fieldtype": "Check",
+   "label": "Disable Purchase Receipt (GRN)"
+  },
+  {
+   "depends_on": "disable_purchase_receipt",
+   "description": "Roles or users who may still make, change and cancel Purchase Receipts while it is disabled.",
+   "fieldname": "purchase_receipt_bypass",
+   "fieldtype": "Table",
+   "label": "Allowed to Use Purchase Receipt",
+   "options": "SF Override Entry"
+  },
+  {
+   "fieldname": "po_stock_count_section",
+   "fieldtype": "Section Break",
+   "label": "Purchase Order Stock Count"
+  },
+  {
+   "default": "1",
+   "description": "When ticked, a Purchase Order cannot be submitted until every stock item row has its Physical Stock Count entered (in Stock UOM; 0 when the shelf is empty). Service / non-stock items and rows delivered by the supplier straight to the customer need none. Unticked, the count is optional but can still be entered, and the PO Stock Count Variance report shows it.",
+   "fieldname": "require_po_stock_count",
+   "fieldtype": "Check",
+   "label": "Require Physical Stock Count on Purchase Orders"
+  },
+  {
+   "fieldname": "po_finance_approval_section",
+   "fieldtype": "Section Break",
+   "label": "Purchase Order Finance Approval",
+   "hidden": 1
+  },
+  {
+   "fieldname": "po_finance_approval",
+   "fieldtype": "Check",
+   "label": "Finance Approval for Purchase Orders",
+   "default": "1",
+   "description": "When ticked, a Purchase Order that meets a PO Finance Approval Rule (for example, it goes past an item's Maximum Reorder Level) goes to Pending Finance after the branch approval, and the rule's approver approves it. Untick to switch Finance approval off for the time being: every order is approved by the branch alone. Orders already at Pending Finance stay there."
+  },
+  {
+   "fieldname": "landed_cost_section",
+   "fieldtype": "Section Break",
+   "label": "Landed Costs",
+   "description": "Each landed cost charge names the expense entry (Purchase Invoice, Journal Entry or Payment Entry) that booked it, and may not take more than that entry booked to the same account."
+  },
+  {
+   "default": "1",
+   "fieldname": "landed_cost_require_on_lcv",
+   "fieldtype": "Check",
+   "label": "Landed Cost Voucher Charges Must Name Their Expense Entry"
+  },
+  {
+   "fieldname": "landed_cost_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "landed_cost_require_on_purchase",
+   "fieldtype": "Check",
+   "label": "Valuation Charges on Purchase Invoice / Receipt Must Name Their Expense Entry"
+  },
+  {
+   "default": "1",
+   "fieldname": "landed_cost_require_with_import",
+   "fieldtype": "Check",
+   "label": "Import Purchase Invoice Must Carry a Landed Cost Voucher",
+   "description": "A Purchase Invoice that updates stock and is in a foreign currency, or carries a Bayan number, cannot be sent for approval without a draft Landed Cost Voucher drawn up against it. The voucher is submitted by the invoice's approval. An import with no landed cost ticks Import Without Landed Cost and says why."
+  },
+  {
+   "fieldname": "small_import_section",
+   "fieldtype": "Section Break",
+   "label": "Small Imports",
+   "description": "A small import is not asked for a Bayan number: an import Purchase Invoice whose total, in the company's currency, is below the amount set for its company. It still needs its Landed Cost Voucher. A company with no row, or a row of 0, has no such allowance."
+  },
+  {
+   "fieldname": "small_import_limits",
+   "fieldtype": "Table",
+   "label": "Imports Below This Amount Need No Bayan Number, by Company",
+   "options": "SF Small Import Limit"
+  },
+  {
+   "fieldname": "masters_tab",
+   "fieldtype": "Tab Break",
+   "label": "Masters and Documents"
+  },
+  {
+   "fieldname": "master_rules_section",
+   "fieldtype": "Section Break",
+   "label": "Customer and Supplier Masters",
+   "description": "Suppliers, and credit customers (a Customer Credit Limit above zero), created at or after the moment below must carry Payment Terms and at least one supporting document with its file attached; suppliers also a mobile number. A Cash-mode sale to a credit customer with \"Allow Cash Sales Without Credit Documents\" ticked is let through; expired financial documents still block. Older masters are not blocked: the Master Data Completeness report lists what they still lack."
+  },
+  {
+   "fieldname": "master_rules_from",
+   "fieldtype": "Datetime",
+   "label": "New-Master Rules From",
+   "description": "Masters created at or after this moment are held to the rules. Blank switches them off."
+  },
+  {
+   "description": "A master is approved through its PM Workflow (Customer Approval, Supplier Approval, Item Approval): Send for Approval, then Approve or Reject by its approver (a Credit Approval Officer for a credit customer, a Sales Manager, Branch Head or Customer Approver for a B2B customer, a Supplier Approver, an Item Master Approver). A change to an approved master sends it back through the approval. It is sent and approved only once complete (a credit customer's and a supplier's details and supporting documents). Until approved it cannot be used on a Sales Order, Delivery Note, Sales Invoice, Purchase Order, Purchase Receipt, Purchase Invoice or supplier payment.",
+   "fieldname": "master_approval_section",
+   "fieldtype": "Section Break",
+   "label": "Customer, Supplier and Item Approval",
+   "hidden": 1
+  },
+  {
+   "default": "1",
+   "description": "For now the approval holds credit customers only (a Customer Credit Limit above zero). Every other customer is used without it.",
+   "fieldname": "master_approval_customer",
+   "fieldtype": "Check",
+   "label": "Customer Approval"
+  },
+  {
+   "default": "0",
+   "depends_on": "master_approval_customer",
+   "description": "Also hold B2B customers (a VAT Registration Number on file) to the approval: a Sales Manager, a Branch Head or a Customer Approver approves it. A credit customer is approved by a Credit Approval Officer, whether or not it is B2B. Unticked: B2B customers are used without the approval.",
+   "fieldname": "master_approval_b2b",
+   "fieldtype": "Check",
+   "label": "B2B Customer Approval"
+  },
+  {
+   "default": "0",
+   "fieldname": "master_approval_supplier",
+   "fieldtype": "Check",
+   "label": "Supplier Approval"
+  },
+  {
+   "default": "0",
+   "description": "Assign the Customer Approver, Supplier Approver, Item Master Approver and Accounts Approver (for an item that is not a stock item) roles before ticking these.",
+   "fieldname": "master_approval_item",
+   "fieldtype": "Check",
+   "label": "Item Approval"
+  },
+  {
+   "fieldname": "master_approval_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Unticked: only masters created from the moment below need approval; older ones stay usable (unless one is waiting for approval or was rejected). Ticked: older masters need an approval as well -- an approver approves them in bulk from the Customer / Supplier / Item list (Actions > Approve); an incomplete one is skipped and says what it lacks.",
+   "fieldname": "master_approval_strict",
+   "fieldtype": "Check",
+   "label": "Strict Validation (Existing Masters Too)"
+  },
+  {
+   "description": "Set the first time the approval is installed. Masters created at or after this moment are new masters.",
+   "fieldname": "master_approval_from",
+   "fieldtype": "Datetime",
+   "label": "Approval Applies to Masters Created From"
+  },
+  {
+   "description": "A change to an EXISTING Customer, Supplier, Item or Account, and a NEW Account, is not saved when the person presses Save: it is sent as a Change Request (SF Master Change Request, in the approvers' PM Approvals inbox) and is applied, exactly as requested, only when the approver approves it. The edit is refused with a message naming the request; nothing on the master changes (the new account is not created) until then. Accounts made by the system itself (a company's chart, a customer's receivable account) are not held. Tick a master to switch this on for it. A Customer's Credit Limits table and its Disabled / Frozen flags change without approval. A master still Draft, Pending or Rejected in its own (creation) approval, a bypassed master, and a patch / migrate / install are not held. Approvers: Customer = Customer Approver or Credit Approval Officer, Supplier = Supplier Approver, Item = Item Master Approver, Account = Finance Manager (a System Manager approves any); nobody approves a request they made themselves.",
+   "fieldname": "master_change_section",
+   "fieldtype": "Section Break",
+   "label": "Approval of Changes to Existing Masters (Before Save)",
+   "hidden": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "change_approval_customer",
+   "fieldtype": "Check",
+   "label": "Customer Changes"
+  },
+  {
+   "default": "0",
+   "fieldname": "change_approval_supplier",
+   "fieldtype": "Check",
+   "label": "Supplier Changes"
+  },
+  {
+   "fieldname": "change_approval_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "change_approval_item",
+   "fieldtype": "Check",
+   "label": "Item Changes"
+  },
+  {
+   "default": "0",
+   "fieldname": "change_approval_account",
+   "fieldtype": "Check",
+   "label": "Account Changes"
+  },
+  {
+   "description": "Roles or users who may bypass the Customer, Supplier or Item approval from the master's form or list, as well as System Manager: a bypassed master is usable at once, without the approval and its requirements. Every use is logged on the master with its reason.",
+   "fieldname": "credit_customer_approval_overrides",
+   "fieldtype": "Table",
+   "label": "Allowed to Bypass Master Approval",
+   "options": "SF Override Entry"
+  },
+  {
+   "fieldname": "document_expiry_section",
+   "fieldtype": "Section Break",
+   "label": "Supporting Document Expiry Reminders"
+  },
+  {
+   "default": "30",
+   "description": "Start reminding this many days before a supporting document's expiry date. Also the default of every SF Expiry Rule that sets no days of its own.",
+   "fieldname": "document_expiry_before_days",
+   "fieldtype": "Int",
+   "label": "Remind Before Expiry (days)"
+  },
+  {
+   "default": "7",
+   "description": "Keep reminding for this many days after a supporting document has expired, then stop. Also the default of every SF Expiry Rule that sets no days of its own.",
+   "fieldname": "document_expiry_after_days",
+   "fieldtype": "Int",
+   "label": "Keep Reminding After Expiry (days)"
+  },
+  {
+   "fieldname": "names_and_numbers_section",
+   "fieldtype": "Section Break",
+   "label": "Names and Account Numbers",
+   "description": "House standards applied as records are created."
+  },
+  {
+   "default": "1",
+   "fieldname": "title_case_masters",
+   "fieldtype": "Check",
+   "label": "Save Master Names in Title Case",
+   "description": "A new customer or supplier is named in Title Case, its ID too (THE DAILY BREAD BAKERY WLL is saved as The Daily Bread Bakery Wll), and every save keeps the name that way. An existing ID changes only when it is renamed. A new Company, Customer Group, Supplier Group, Territory, Sales Person, Department, Designation, Bank or Bank Account is named in Title Case the same way, but keeps an acronym of 2 to 4 capitals in a name that has lower case (Steel Force Trading WLL); an Employee's and a Driver's name is kept that way on every save. Items are always in capitals and are not covered."
+  },
+  {
+   "default": "1",
+   "fieldname": "suggest_similar_masters",
+   "fieldtype": "Check",
+   "label": "Show Similar Names While Creating Masters",
+   "description": "While the name of a new master (Customer, Supplier, Item, Account, a group, Warehouse, Cost Center, Territory, Sales Person, Brand, UOM, Employee) is typed, list the existing ones with a similar name (every word typed, in any order), so a duplicate is caught before it is made. A suggestion only: nothing is refused."
+  },
+  {
+   "fieldname": "names_and_numbers_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "number_new_accounts",
+   "fieldtype": "Check",
+   "label": "Number New Accounts Automatically",
+   "description": "A new account that has no number gets the next one in the series its parent account already uses, so the chart stays numbered in order (a party ledger continues its group's initial-letter series). A number typed by hand is never changed.",
+   "hidden": 1
+  },
+  {
+   "fieldname": "item_master_section",
+   "fieldtype": "Section Break",
+   "label": "Item Master"
+  },
+  {
+   "default": "1",
+   "description": "Item Code (of a new item) and Item Name are always saved in CAPITALS, with no leading or trailing spaces. An existing item's code is never changed by a save. Untick it to stop capitalising, at once, no restart needed.",
+   "fieldname": "uppercase_item_master",
+   "fieldtype": "Check",
+   "label": "Capitalise the Item master"
+  },
+  {
+   "fieldname": "supporting_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Supporting Documents",
+   "description": "Submitted entries of these types with nothing attached are listed on the Pending Supporting Documents report until a file is attached. With no rows: Journal Entries, Payment Entries (Pay), Purchase Invoices, Landed Cost Vouchers and Expense Claims."
+  },
+  {
+   "fieldname": "supporting_document_rules",
+   "fieldtype": "Table",
+   "label": "Entries That Need a Supporting Document",
+   "options": "SF Supporting Document Rule"
+  },
+  {
+   "fieldname": "supporting_documents_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "supporting_documents_from",
+   "fieldtype": "Date",
+   "label": "Track From",
+   "description": "Entries posted before this date are never listed (leave blank for all)."
+  },
+  {
+   "default": "1",
+   "fieldname": "supporting_document_alert",
+   "fieldtype": "Check",
+   "label": "Remind on Submit",
+   "description": "Tell the person posting an entry without a document that it is now on the list."
+  },
+  {
+   "fieldname": "asset_tracking_section",
+   "fieldtype": "Section Break",
+   "label": "Asset Tracking"
+  },
+  {
+   "description": "One row per Company, the same shape as the Item master's own Company-wise account defaults. Location is mandatory on core Asset and nothing maps a Warehouse to one, so a tracking Asset (steelforce_custom.backoffice.asset_tracking_item, for an Item with Track as Asset ticked) uses that Company's row here when the purchase row's own Asset Location resolves none. A Company with no row here, or a row with a field left blank, simply leaves that value unresolved for that Company — logged, not guessed, for staff to raise and finish by hand.",
+   "fieldname": "asset_tracking_defaults",
+   "fieldtype": "Table",
+   "label": "Asset Tracking Defaults (per Company)",
+   "options": "SF Trading Asset Tracking Default"
+  },
+  {
+   "fieldname": "accounting_tab",
+   "fieldtype": "Tab Break",
+   "label": "Accounting and Reports"
+  },
+  {
+   "fieldname": "payment_entry_section",
+   "fieldtype": "Section Break",
+   "label": "Payment Entry"
+  },
+  {
+   "default": "1",
+   "description": "A Pay or Receive Payment Entry cannot be saved with an empty References table: it must name an invoice, an order or a journal entry (every party type). An Internal Transfer is not affected. Untick it to allow a Payment Entry with no voucher again, at once, no restart needed.",
+   "fieldname": "require_voucher_on_payment_entry",
+   "fieldtype": "Check",
+   "label": "Refuse a Payment Entry with no voucher"
+  },
+  {
+   "default": "0",
+   "description": "OFF until ticked. A cheque taken on a Sales Invoice or a Sales Order (a cheque mode of payment, with its cheque date) is made as a Payment Entry (Receive) but left in Draft until it is confirmed: the invoice stays unpaid (Overdue once its due date has passed) and the order's advance is not counted until the entry is submitted. The PDC Report shows it as Pending Confirmation and the DCR counts it on the CHEQUE line, marked UnApproved. Cash taken in the same collection, and a cheque paid out on a return, are submitted as before. Untick it to go back to submitting a cheque at once; cheques already waiting in Draft stay, and are still held back from a second collection.",
+   "fieldname": "pdc_cheques_stay_in_draft",
+   "fieldtype": "Check",
+   "label": "Keep a cheque received on a sale in Draft until it is confirmed",
+   "hidden": 1
+  },
+  {
+   "fieldname": "cash_flow_statement_section",
+   "fieldtype": "Section Break",
+   "label": "Cash Flow Statement",
+   "description": "The Cash Flow Statement report places every ledger account on a line by its account type and name. A row here overrides that for one account, or for a whole group of accounts: say that a loan sits in Other Liabilities, that a bank account is not cash, or where a particular expense belongs."
+  },
+  {
+   "fieldname": "cash_flow_account_map",
+   "fieldtype": "Table",
+   "label": "Cash Flow Line of an Account",
+   "options": "SF Cash Flow Account Map"
+  },
+  {
+   "fieldname": "report_speed_section",
+   "fieldtype": "Section Break",
+   "label": "Report Speed",
+   "hidden": 1
+  },
+  {
+   "default": "1",
+   "description": "Balance Sheet, Profit and Loss and Cash Flow read each account type's ledger rows by account instead of walking the whole year once per type, and Cash Flow answers its per-period sums from one daily read. The figures are the same, several times faster. Untick it to go back to ERPNext's own queries at once, no restart needed.",
+   "fieldname": "fast_financial_statements",
+   "fieldtype": "Check",
+   "label": "Faster Balance Sheet, Profit and Loss and Cash Flow"
+  },
+  {
+   "fieldname": "report_search_section",
+   "fieldtype": "Section Break",
+   "label": "Report Search"
+  },
+  {
+   "default": "1",
+   "fieldname": "keep_account_links_on_search",
+   "fieldtype": "Check",
+   "label": "Keep Account Links Clickable While Searching Trial Balance, Balance Sheet and P&L"
+  },
+  {
+   "fieldname": "system_entries_section",
+   "fieldtype": "Section Break",
+   "label": "System-generated Entries",
+   "hidden": 1
+  },
+  {
+   "default": "1",
+   "description": "A journal ERPNext makes by itself - the monthly asset depreciation entry (scheduled, or from Make Depreciation Entry on the schedule), its reversal, an asset scrap, an exchange gain or loss, the credit note behind a Payment Reconciliation - has no author to send it for approval and no approver to give it, so it is posted straight away instead of being stopped with 'Approval Required'. Such an entry is also not held to the backdate rule, because its date is the schedule's, not the user's. Untick it to route these entries through the approval workflow again, at once, no restart needed.",
+   "fieldname": "skip_approval_for_system_entries",
+   "fieldtype": "Check",
+   "label": "No approval workflow for system-generated entries"
+  },
+  {
+   "fieldname": "journal_valuation_section",
+   "fieldtype": "Section Break",
+   "label": "Journal Entry"
+  },
+  {
+   "default": "1",
+   "description": "A Journal Entry cannot be saved while a row on an account of type Expenses Included In Valuation names no purchase: that cost belongs to a purchase and cannot be traced or costed against the goods without it. The row needs a submitted Purchase Invoice, or No Purchase Invoice ticked and a Commercial No. The form marks those fields required on such rows. A journal ERPNext raises itself (system-generated) is exempt. Untick it to allow such a row with no purchase named again, at once, no restart needed.",
+   "fieldname": "require_reference_on_valuation_accounts",
+   "fieldtype": "Check",
+   "label": "Require a Purchase Invoice or Commercial No on Expenses Included In Valuation"
+  },
+  {
+   "fieldname": "branch_cash_banking_section",
+   "fieldtype": "Section Break",
+   "label": "Branch Cash Banking"
+  },
+  {
+   "default": "0",
+   "description": "Each branch keeps a fixed cash float for its daily expenses and banks the DCR cash above it the same day or by the next morning. Ticked: Close Day on DCR Report with Deposits, Set Cash Float on the Branch Configuration (Finance), the Branch Cash Deposit slip and its Journal Entry, and the 08:00 reminders to the branch and to Accounts for cash not banked. Unticked: all of that is refused or hidden and DCR Report with Deposits is exactly DCR Report. Off by default; ticking it needs no restart. A deposit already posted can still be cancelled while it is off.",
+   "fieldname": "enable_branch_cash_banking",
+   "fieldtype": "Check",
+   "label": "Branch Cash Banking"
+  },
+  {
+   "fieldname": "support_tab",
+   "fieldtype": "Tab Break",
+   "label": "Support"
+  },
+  {
+   "fieldname": "tickets_section",
+   "fieldtype": "Section Break",
+   "label": "Support Tickets"
+  },
+  {
+   "fieldname": "ticket_auto_close_days",
+   "fieldtype": "Int",
+   "label": "Close a Resolved Ticket After (Days)",
+   "default": "5",
+   "non_negative": 1,
+   "description": "A ticket that stays Resolved this many days without being reopened closes by itself, every night. 0 switches it off. Its reporter can still reopen it once it is closed."
+  },
+  {
+   "fieldname": "optional_features_tab",
+   "fieldtype": "Tab Break",
+   "label": "Optional Features"
+  },
+  {
+   "fieldname": "optional_sales_section",
+   "fieldtype": "Section Break",
+   "label": "Sales and POS"
+  },
+  {
+   "default": "0",
+   "fieldname": "check_minimum_selling_price",
+   "fieldtype": "Check",
+   "label": "Check the Minimum Selling Price (Desk and POS Sales)"
+  },
+  {
+   "default": "0",
+   "fieldname": "branch_price_lists",
+   "fieldtype": "Check",
+   "label": "Branch Price Lists"
+  },
+  {
+   "fieldname": "optional_masters_section",
+   "fieldtype": "Section Break",
+   "label": "Customers and Suppliers"
+  },
+  {
+   "default": "0",
+   "fieldname": "apply_customer_master_rules",
+   "fieldtype": "Check",
+   "label": "Customer Master Rules"
+  },
+  {
+   "default": "0",
+   "fieldname": "apply_customer_rules_from_pos",
+   "fieldtype": "Check",
+   "label": "Customer Master Rules Also at the POS (New Customers and Sales)"
+  },
+  {
+   "default": "0",
+   "fieldname": "apply_supplier_master_rules",
+   "fieldtype": "Check",
+   "label": "Supplier Master Rules"
+  },
+  {
+   "fieldname": "optional_masters_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "create_party_accounts",
+   "fieldtype": "Check",
+   "label": "Own Ledger Account per Supplier / Credit Customer"
+  },
+  {
+   "default": "0",
+   "fieldname": "title_case_customers_suppliers",
+   "fieldtype": "Check",
+   "label": "Customer and Supplier Names in Title Case"
+  },
+  {
+   "fieldname": "optional_stock_section",
+   "fieldtype": "Section Break",
+   "label": "Stock and Items"
+  },
+  {
+   "default": "0",
+   "fieldname": "clear_stock_entry_warehouses",
+   "fieldtype": "Check",
+   "label": "Start a New Stock Entry With No Warehouses"
+  },
+  {
+   "default": "0",
+   "fieldname": "sf_item_label",
+   "fieldtype": "Check",
+   "label": "SF Item Label (Print Label on Items)"
+  },
+  {
+   "default": "0",
+   "fieldname": "fixed_stock_reconciliation_account",
+   "fieldtype": "Check",
+   "label": "One Difference Account for Stock Reconciliations (Set on the Company)"
+  },
+  {
+   "fieldname": "optional_branches_section",
+   "fieldtype": "Section Break",
+   "label": "Branches"
+  },
+  {
+   "default": "0",
+   "fieldname": "je_cost_center_from_branch",
+   "fieldtype": "Check",
+   "label": "Journal Row Cost Centre From Its Branch"
+  },
+  {
+   "default": "0",
+   "fieldname": "employee_transfer_moves_user",
+   "fieldtype": "Check",
+   "label": "Employee Transfer Moves the User's Branch"
+  },
+  {
+   "fieldname": "optional_companies_section",
+   "fieldtype": "Section Break",
+   "label": "Sister Companies"
+  },
+  {
+   "default": "0",
+   "fieldname": "alternative_cost_centers",
+   "fieldtype": "Check",
+   "label": "Alternative Cost Centers (Another Company's Cost Centre on a Voucher)"
+  },
+  {
+   "default": "0",
+   "fieldname": "inter_company_invoices",
+   "fieldtype": "Check",
+   "label": "Inter-Company Purchase Invoice From a Sales Invoice"
+  },
+  {
+   "fieldname": "optional_alerts_section",
+   "fieldtype": "Section Break",
+   "label": "Alerts and Form Helpers"
+  },
+  {
+   "default": "0",
+   "fieldname": "overdue_invoice_alerts",
+   "fieldtype": "Check",
+   "label": "Daily Overdue Invoice Alerts to Accounts, Sales and Purchase Managers"
+  },
+  {
+   "default": "0",
+   "fieldname": "negate_return_quantities",
+   "fieldtype": "Check",
+   "label": "Return Forms Turn Typed Quantities Negative"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-28 12:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "Back Office Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Accounts Manager"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

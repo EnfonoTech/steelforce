@@ -1,0 +1,77 @@
+{
+ "actions": [],
+ "creation": "2026-11-06 14:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "dcr_cash_close",
+  "date",
+  "amount_due",
+  "amount",
+  "difference",
+  "reason"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "dcr_cash_close",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "DCR Cash Close",
+   "options": "DCR Cash Close",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "dcr_cash_close.date",
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "DCR Date",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "amount_due",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount Due",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount Deposited",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "difference",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Difference",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Reason for Difference"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "Branch Cash Deposit Date",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

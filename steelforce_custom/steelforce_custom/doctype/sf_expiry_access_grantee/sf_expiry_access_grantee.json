@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "creation": "2026-11-10 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "who_type",
+  "role",
+  "user"
+ ],
+ "fields": [
+  {
+   "fieldname": "who_type",
+   "fieldtype": "Select",
+   "label": "Who",
+   "options": "Role\nUser",
+   "default": "Role",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "label": "Role",
+   "options": "Role",
+   "ignore_user_permissions": 1,
+   "depends_on": "eval:doc.who_type=='Role'",
+   "mandatory_depends_on": "eval:doc.who_type=='Role'",
+   "in_list_view": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Person",
+   "options": "User",
+   "ignore_user_permissions": 1,
+   "depends_on": "eval:doc.who_type=='User'",
+   "mandatory_depends_on": "eval:doc.who_type=='User'",
+   "in_list_view": 1,
+   "columns": 4
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "SF Expiry Access Grantee",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "editable_grid": 1,
+ "istable": 1,
+ "permissions": []
+}

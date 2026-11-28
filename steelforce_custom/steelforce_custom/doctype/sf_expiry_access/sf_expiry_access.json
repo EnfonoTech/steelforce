@@ -1,0 +1,178 @@
+{
+ "actions": [],
+ "creation": "2026-11-10 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "access_name",
+  "enabled",
+  "column_break_head",
+  "description",
+  "section_who",
+  "grantees",
+  "section_what",
+  "rules",
+  "all_records",
+  "section_how",
+  "visible_within_days",
+  "visible_after_expired_days",
+  "column_break_how",
+  "can_snooze",
+  "max_snooze_days",
+  "bell",
+  "email_digest",
+  "section_preview",
+  "preview_html"
+ ],
+ "fields": [
+  {
+   "fieldname": "access_name",
+   "fieldtype": "Data",
+   "label": "Access Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "For example \"Accounts and credit team\"."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Note"
+  },
+  {
+   "fieldname": "section_who",
+   "fieldtype": "Section Break",
+   "label": "Who"
+  },
+  {
+   "fieldname": "grantees",
+   "fieldtype": "Table",
+   "label": "Roles and People",
+   "options": "SF Expiry Access Grantee",
+   "reqd": 1,
+   "description": "Everybody who holds one of these roles, and the named people."
+  },
+  {
+   "fieldname": "section_what",
+   "fieldtype": "Section Break",
+   "label": "What they see"
+  },
+  {
+   "fieldname": "rules",
+   "fieldtype": "Table",
+   "label": "Expiry Rules",
+   "options": "SF Expiry Access Rule",
+   "description": "Leave empty for every rule."
+  },
+  {
+   "fieldname": "all_records",
+   "fieldtype": "Check",
+   "label": "Even Records They Cannot Open",
+   "description": "Normally a person sees only the records they have permission to read (their branches and companies included). Tick to show them all; the card then has no Open button for a record they may not read."
+  },
+  {
+   "fieldname": "section_how",
+   "fieldtype": "Section Break",
+   "label": "How they see it"
+  },
+  {
+   "fieldname": "visible_within_days",
+   "fieldtype": "Int",
+   "label": "Only When This Many Days Are Left",
+   "description": "0 = from the start of the rule's window. 7 = only in the last week before expiry (and after)."
+  },
+  {
+   "fieldname": "visible_after_expired_days",
+   "fieldtype": "Int",
+   "label": "Only After Expired for This Many Days",
+   "description": "0 = no minimum. 7 = a manager who is told only when the document stayed expired a week (an escalation)."
+  },
+  {
+   "fieldname": "column_break_how",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "can_snooze",
+   "fieldtype": "Check",
+   "label": "May Snooze",
+   "default": "1"
+  },
+  {
+   "fieldname": "max_snooze_days",
+   "fieldtype": "Int",
+   "label": "Longest Snooze (days)",
+   "default": "14",
+   "depends_on": "eval:doc.can_snooze"
+  },
+  {
+   "fieldname": "bell",
+   "fieldtype": "Check",
+   "label": "Ring the Bell",
+   "default": "1"
+  },
+  {
+   "fieldname": "email_digest",
+   "fieldtype": "Check",
+   "label": "Send an E-mail Too",
+   "description": "Only where the site has an outgoing e-mail account."
+  },
+  {
+   "fieldname": "section_preview",
+   "fieldtype": "Section Break",
+   "label": "Who this reaches today"
+  },
+  {
+   "fieldname": "preview_html",
+   "fieldtype": "HTML",
+   "label": "Preview"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "SF Expiry Access",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:access_name",
+ "naming_rule": "By fieldname",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Expiry Manager",
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "title_field": "access_name"
+}

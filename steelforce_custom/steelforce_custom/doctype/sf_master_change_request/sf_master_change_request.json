@@ -1,0 +1,192 @@
+{
+ "actions": [],
+ "allow_copy": 0,
+ "autoname": "format:MCR-{#####}",
+ "creation": "2026-11-09 20:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "request_type",
+  "master_doctype",
+  "master_name",
+  "master_title",
+  "column_break_req",
+  "status",
+  "requested_by",
+  "requested_on",
+  "approval_route",
+  "changes_section",
+  "summary",
+  "decision_section",
+  "decided_by",
+  "decided_on",
+  "column_break_dec",
+  "applied_on",
+  "decision_note",
+  "raw_section",
+  "change_hash",
+  "changes"
+ ],
+ "fields": [
+  {
+   "default": "Change",
+   "fieldname": "request_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Request",
+   "options": "Change\nCreate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "master_doctype",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Master",
+   "options": "Customer\nSupplier\nItem\nAccount",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "master_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Record",
+   "options": "master_doctype",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "master_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_req",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Pending\nApproved\nRejected\nWithdrawn",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Requested By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Requested On",
+   "read_only": 1
+  },
+  {
+   "description": "Customer requests: Credit (the customer has a credit limit) or General: the Credit Approval Officer decides a Credit one, the Customer Approver a General one. Item requests: Stock (a stock item) or Accounts (an item that is not a stock item): the Item Master Approver decides a Stock one, the Accounts Approver an Accounts one.",
+   "fieldname": "approval_route",
+   "fieldtype": "Data",
+   "label": "Approval Route",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "changes_section",
+   "fieldtype": "Section Break",
+   "label": "Requested Changes"
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Text Editor",
+   "label": "Changes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "Decision"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_dec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "applied_on",
+   "fieldtype": "Datetime",
+   "label": "Applied On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Note",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "raw_section",
+   "fieldtype": "Section Break",
+   "label": "Raw Change (what is applied)"
+  },
+  {
+   "fieldname": "change_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Change Hash",
+   "read_only": 1
+  },
+  {
+   "fieldname": "changes",
+   "fieldtype": "Code",
+   "label": "Changes (JSON)",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Steelforce Custom",
+ "name": "SF Master Change Request",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "master_title",
+ "track_changes": 1
+}
