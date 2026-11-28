@@ -145,9 +145,20 @@ function sf_lcv_banner(frm) {
 	});
 }
 
+// The ledgers a charge may go to: the voucher company's own, under its Landed Cost Expense Group
+// when it has one (sf_trading/landed_cost_accounts.py). Replaces a site-wide link filter that named
+// one Bahrain account and so left every other company with nothing to pick (2026-11-26).
+function sf_lcv_expense_account_query(frm) {
+	frm.set_query("expense_account", "taxes", () => ({
+		query: "steelforce_custom.backoffice.landed_cost_accounts.expense_account_query",
+		filters: { company: frm.doc.company },
+	}));
+}
+
 frappe.ui.form.on("Landed Cost Voucher", {
 	refresh(frm) {
 		sf_lcv_receipt_query(frm);
+		sf_lcv_expense_account_query(frm);
 		sf_lcv_banner(frm);
 	},
 });

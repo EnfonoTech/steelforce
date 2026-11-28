@@ -19,15 +19,20 @@ Shape — four routes out of Draft, decided by what the advice pays for and conv
 same two final approvals:
 
     several Purchase Orders   Draft → Purchase Manager ┐
-    any overdue invoice       Draft → HO Accounts      ├→ GM or Finance Manager → Bahrain Accountant → Approved
-    invoices over BHD 500     Draft ───────────────────┘
-    one PO, or BHD 500 or less  Draft ──────────────────────────────────────────────→ Bahrain Accountant → Approved
+    any overdue invoice       Draft → HO Accounts      ├→ GM or Finance Manager → Senior Accountant → Approved
+    invoices over the limit   Draft ───────────────────┘
+    one PO, or the limit or less  Draft ────────────────────────────────────────────→ Senior Accountant → Approved
+
+"The limit" is the advice company's Payment Advice Finance Limit (Company form; BHD 500 for
+Bahrain). The workflow is common to every company (no company on it): the limit and the
+approver role carry no country in them.
 
 Branch Head and Purchase Assistant raise on every route, and must attach the paperwork when
 they do — the payment slip or supporting statement belongs to whoever raises the advice, not to
 an approver further up who has nothing new to attach. The GM and the Finance Manager are
-interchangeable for the second approval — either one is enough. Only the Bahrain Accountant's
-approval submits the document. Any pending state can be rejected with a comment, which returns
+interchangeable for the second approval — either one is enough. Only the Senior Accountant's
+approval submits the document. (The role was called "Bahrain Accountant" until 2026-11-26; the
+patch rename_bahrain_accountant_role renames it in place, holders and all.) Any pending state can be rejected with a comment, which returns
 the advice to Draft for correction.
 
 Which route an advice takes is decided in the Payment Advice controller and stored in its
@@ -58,11 +63,15 @@ STATE_REJECTED = "Rejected"
 # Who raises an advice
 ROLE_BRANCH_HEAD = "Branch Head"
 ROLE_PURCHASE_ASSISTANT = "Purchase Assistant"
-# The Bahrain Accountant raises advices too, for both orders and invoices, so the role appears
+# The final approver -- one role for every company, scoped to a company by the holder's Company
+# user permission. It was "Bahrain Accountant" until 2026-11-26 (LEGACY_APPROVER_ROLE).
+ROLE_SENIOR_ACCOUNTANT = "Senior Accountant"
+LEGACY_APPROVER_ROLE = "Bahrain Accountant"
+# The Senior Accountant raises advices too, for both orders and invoices, so the role appears
 # on both sides of the chain. Where that would leave an advice approved only by the person who
 # raised it, payment_advice.set_approval_route() escalates it - see the note on the final
 # transition below.
-PREPARER_ROLES = (ROLE_BRANCH_HEAD, ROLE_PURCHASE_ASSISTANT, "Bahrain Accountant")
+PREPARER_ROLES = (ROLE_BRANCH_HEAD, ROLE_PURCHASE_ASSISTANT, ROLE_SENIOR_ACCOUNTANT)
 
 # Who signs it off
 ROLE_PURCHASE_MANAGER = "Purchase Manager"
@@ -70,11 +79,16 @@ ROLE_HO_ACCOUNTS = "HO Accounts"
 ROLE_GM = "General Manager"
 ROLE_FINANCE_MANAGER = "Finance Manager"
 FINANCE_ROLES = (ROLE_GM, ROLE_FINANCE_MANAGER)   # either may give the second approval
-ROLE_APPROVER = "Bahrain Accountant"              # always the last pair of eyes
+ROLE_APPROVER = ROLE_SENIOR_ACCOUNTANT            # always the last pair of eyes
 
-# Read from the controller so the figure exists in exactly one place. It is written into the
-# transition conditions below, which is where anyone looking for "the BHD 500 rule" will look.
+# Read from the controller so the default exists in exactly one place. The per-company lookup is
+# written into the transition conditions below, which is where anyone looking for "the 500
+# rule" will look.
+from steelforce_custom.backoffice.company import PAYMENT_ADVICE_LIMIT_FIELD, company_limit_expr
 from steelforce_custom.steelforce_custom.doctype.payment_advice.payment_advice import FINANCE_APPROVAL_LIMIT
+
+#: the limit as the workflow conditions read it: the advice company's own figure
+LIMIT_EXPR = company_limit_expr(PAYMENT_ADVICE_LIMIT_FIELD, FINANCE_APPROVAL_LIMIT)
 
 # The four routes, matching steelforce_custom.steelforce_custom.doctype.payment_advice.payment_advice.
 # Each names the state an advice enters when it leaves Draft.
@@ -109,11 +123,11 @@ def has_active_workflow(company=None):
     if cached is not None:
         return cached
 
-    filters = {"document_type": DOCTYPE, "is_active": 1}
-    if company:
-        filters["company"] = ["in", [company, ""]]
-
-    active = bool(frappe.db.exists("PM Workflow", filters))
+    # a common workflow has no company at all -- NULL in the database, which an
+    # `in (company, '')` filter never matches -- so the company test is done here
+    owners = frappe.get_all(
+        "PM Workflow", filters={"document_type": DOCTYPE, "is_active": 1}, pluck="company")
+    active = any(not owner or not company or owner == company for owner in owners)
 
     if hasattr(frappe.local, "cache"):
         frappe.local.cache[key] = active
@@ -162,10 +176,11 @@ def _transitions(company):
     transitions = []
 
     # The limit, written into the conditions rather than hidden in Python, so it can be read
-    # and changed from the PM Workflow screen. `or 0` because an empty amount would otherwise
-    # raise inside safe_eval and the transition would silently disappear.
-    within_limit = "(doc.payment_amount or 0) <= %g" % FINANCE_APPROVAL_LIMIT
-    over_limit = "(doc.payment_amount or 0) > %g" % FINANCE_APPROVAL_LIMIT
+    # from the PM Workflow screen; the figure itself is each company's, on the Company form.
+    # `or 0` because an empty amount would otherwise raise inside safe_eval and the transition
+    # would silently disappear.
+    within_limit = "(doc.payment_amount or 0) <= %s" % LIMIT_EXPR
+    over_limit = "(doc.payment_amount or 0) > %s" % LIMIT_EXPR
 
     # ── leaving Draft (and leaving Rejected after a correction) ────────────────────
     for route, entry_state in ROUTE_ENTRY_STATE.items():
@@ -232,7 +247,7 @@ def _transitions(company):
 
     # ── the last pair of eyes, and the only transition that submits ───────────────
     # Self-approval is permitted here, which needs saying out loud: this is the one state every
-    # route ends at, and the Bahrain Accountant is its only approver, so refusing it would strand
+    # route ends at, and the Senior Accountant is its only approver, so refusing it would strand
     # every advice the accountant raised with nobody able to release it. It is safe because an
     # advice only reaches this state one of two ways - either it came through Purchase Manager,
     # HO Accounts or Finance, where somebody else already approved it, or it is within the
@@ -267,6 +282,35 @@ def _transitions(company):
         })
 
     return transitions
+
+
+def ensure_company_limit_conditions():
+    """Move an existing workflow's fixed limit onto the advice company's own (2026-11-26).
+
+    Conditions written before the limit moved to the Company form read
+    `(doc.payment_amount or 0) <= 500` / `> 500`. Only that exact figure is replaced, so a
+    condition somebody changed by hand is left as it is. Written straight into the rows: saving
+    the PM Workflow would stamp every blank workflow state. Idempotent; returns what it changed.
+    """
+    import re
+
+    if not frappe.db.exists("PM Workflow", WORKFLOW_NAME):
+        return []
+    fixed = re.compile(r"\(doc\.payment_amount or 0\) (<=|>) %g(?![\d.])" % FINANCE_APPROVAL_LIMIT)
+    changed = []
+    for row in frappe.get_all(
+        "PM Workflow Transition",
+        filters={"parent": WORKFLOW_NAME, "parenttype": "PM Workflow",
+                 "condition": ["like", "%doc.payment_amount%"]},
+        fields=["name", "condition"],
+    ):
+        new = fixed.sub(lambda m: "(doc.payment_amount or 0) %s %s" % (m.group(1), LIMIT_EXPR),
+                        row.condition)
+        if new != row.condition:
+            frappe.db.set_value("PM Workflow Transition", row.name, "condition", new,
+                                update_modified=False)
+            changed.append(row.name)
+    return changed
 
 
 def ensure_workflow_masters():
@@ -373,6 +417,9 @@ def setup_workflow(company: str = None, force: int = 0):
     """Create (or optionally rebuild) the Payment Advice PM Workflow.
 
     Idempotent: an existing workflow is reported and left untouched unless force=1.
+    With no company the workflow is common to every company on the site, which is the design:
+    the route, the limit (per company, on the Company form) and the roles carry no country.
+    Pass a company only to build a copy that overrides the common one for that company.
     """
     frappe.only_for(("System Manager", "Accounts Manager"))
 
@@ -381,11 +428,7 @@ def setup_workflow(company: str = None, force: int = 0):
             _("permission_manager is not installed on this site, so PM Workflow cannot be created.")
         )
 
-    company = company or frappe.defaults.get_user_default("Company") or frappe.db.get_single_value(
-        "Global Defaults", "default_company"
-    )
-    if not company:
-        frappe.throw(_("Company is required."))
+    company = company or None
 
     created_roles = ensure_roles()
     created_masters = ensure_workflow_masters()
@@ -447,6 +490,15 @@ def setup_workflow(company: str = None, force: int = 0):
         doc.append("transitions", transition)
 
     doc.save(ignore_permissions=True)
+    if not company:
+        # Frappe fills an empty Link with the saving user's "company" default on insert, which
+        # would bind the common workflow to that user's company: clear it on the workflow and
+        # its rows (the engine reads the workflow's own)
+        frappe.db.set_value("PM Workflow", doc.name, "company", None, update_modified=False)
+        for child in ("PM Workflow Document State", "PM Workflow Transition"):
+            if frappe.get_meta(child).has_field("company"):
+                frappe.db.set_value(child, {"parent": doc.name, "parenttype": "PM Workflow"},
+                                    "company", None, update_modified=False)
     frappe.db.commit()
 
     return {

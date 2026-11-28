@@ -1,6 +1,6 @@
 // Customer form — auto-fill custom_company when a new Customer is created.
 // - Created from a form (Sales Invoice, Sales Order, etc.): use that form's company.
-// - Created directly (not from a form): auto-fill default company only for System Manager.
+// - Created directly (not from a form): the user's own company (steelforce_custom.backoffice.user_company).
 
 frappe.ui.form.on("Customer", {
 	refresh: function(frm) {
@@ -31,12 +31,28 @@ frappe.ui.form.on("Customer", {
 			}
 		}
 
-		// No referring form — auto-fill default company only for System Manager
-		if (frappe.user.has_role("System Manager")) {
-			const default_company = frappe.defaults.get_default("company");
-			if (default_company) {
-				frm.set_value("custom_company", default_company);
-			}
+		// No referring form: the company the user works in (steelforce_custom.backoffice.user_company -- their default,
+		// else their only permitted company). It used to be filled for a System Manager only, so anyone
+		// else saved a customer with no company, which then vanished from their own invoices. The server
+		// fills it too (customer_company.set_default_company).
+		const default_company = steelforce_custom.backoffice.user_company();
+		if (default_company) {
+			frm.set_value("custom_company", default_company);
+		}
+	},
+	setup: function (frm) {
+		// a credit limit is the customer's own company's (customer_company.validate_credit_limit_company)
+		frm.set_query("company", "credit_limits", () =>
+			frm.doc.custom_company ? { filters: { name: frm.doc.custom_company } } : {}
+		);
+	},
+});
+
+frappe.ui.form.on("Customer Credit Limit", {
+	credit_limits_add: function (frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		if (row && !row.company && frm.doc.custom_company) {
+			frappe.model.set_value(cdt, cdn, "company", frm.doc.custom_company);
 		}
 	},
 });

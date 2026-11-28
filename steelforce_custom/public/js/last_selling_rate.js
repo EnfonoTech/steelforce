@@ -213,7 +213,7 @@ steelforce_custom.backoffice.get_default_item_for_last_selling_rate = function(f
 };
 
 steelforce_custom.backoffice.open_last_selling_rate_dialog = function(frm, default_item_code) {
-	let company = frm.doc.company || frappe.defaults.get_default("company");
+	let company = frm.doc.company || steelforce_custom.backoffice.user_company();
 	let cost_center = frm.doc.cost_center || null;
 
 	// Create dialog
@@ -265,7 +265,7 @@ steelforce_custom.backoffice.open_last_selling_rate_dialog = function(frm, defau
 };
 
 steelforce_custom.backoffice.open_customer_last_selling_rate_dialog = function(frm, default_item_code) {
-	let company = frm.doc.company || frappe.defaults.get_default("company");
+	let company = frm.doc.company || steelforce_custom.backoffice.user_company();
 	let cost_center = frm.doc.cost_center || null;
 	let customer = frm.doc.customer || null;
 

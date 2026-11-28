@@ -65,7 +65,7 @@ function sf_add_create_customer_btn(frm, field_name) {
 }
 
 function sf_open_create_customer_dialog(frm, field_name) {
-    var company = frm.doc.company || frappe.defaults.get_default("company");
+    var company = frm.doc.company || steelforce_custom.backoffice.user_company();
 
     var OVERRIDE_ROLES = ["Sales Manager", "Sales Master Manager", "System Manager"];
     var can_override = (frappe.user_roles || []).some(function (r) {

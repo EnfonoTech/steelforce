@@ -82,6 +82,52 @@ class TestAlternativeCostCenterSwitch(FrappeTestCase):
 			self.assertEqual(enqueue.called, queued, dimension)
 
 
+class TestKeepDocumentsToCompany(FrappeTestCase):
+	"""Standard, no switch: each document keeps to its own company (sf_trading 0.1.173-0.1.180)."""
+
+	def test_registered_for_every_document(self):
+		events = frappe.get_hooks("doc_events")
+		for doctype in ("Sales Invoice", "POS Invoice", "Purchase Invoice", "Payment Entry", "Journal Entry", "Customer", "Item"):
+			self.assertIn("steelforce_custom.backoffice.company_scope.validate_company_links", events.get(doctype, {}).get("validate", []), doctype)
+		self.assertIn("steelforce_custom.backoffice.company_letter_head.set_company_letter_head", events["Sales Invoice"]["validate"])
+		self.assertIn("steelforce_custom.backoffice.sales_tax_template.replace_other_company_template", events["Sales Invoice"]["before_validate"])
+		self.assertNotIn("keep_documents_to_company", site_switches.DESK_SWITCHES)
+
+	def test_another_companys_master_is_refused(self):
+		from steelforce_custom.backoffice import company_scope
+
+		si = frappe.get_doc({"doctype": "Sales Invoice", "company": "Sister Co", "selling_price_list": "Their List"})
+		with patch.object(company_scope, "allowed", side_effect=lambda doctype, name, company, currencies=(): name != "Their List"):
+			with self.assertRaises(frappe.ValidationError):
+				company_scope.validate_company_links(si)
+		with patch.object(company_scope, "allowed", return_value=True):
+			company_scope.validate_company_links(si)
+
+	def test_a_master_with_no_company_is_offered_everywhere(self):
+		from steelforce_custom.backoffice import company_scope
+
+		with patch.dict(company_scope.OWNERS, {"Mode of Payment": lambda name: None}):
+			self.assertTrue(company_scope.allowed("Mode of Payment", "Cash", "Any Co"))
+		with patch.dict(company_scope.OWNERS, {"Mode of Payment": lambda name: {"Sister Co"}}):
+			self.assertFalse(company_scope.allowed("Mode of Payment", "Cash", "Any Co"))
+			self.assertTrue(company_scope.allowed("Mode of Payment", "Cash", "Sister Co"))
+
+	def test_the_company_letter_head_replaces_only_a_default(self):
+		from steelforce_custom.backoffice import company_letter_head
+
+		for current, expected in (("Site Default", "Own Head"), (None, "Own Head"), ("Picked On Purpose", "Picked On Purpose")):
+			si = frappe.get_doc({"doctype": "Sales Invoice", "company": "Sister Co", "letter_head": current})
+			with patch.object(company_letter_head.frappe, "get_cached_value", return_value="Own Head"), patch.object(
+				company_letter_head, "_replaceable", return_value={"Site Default"}
+			):
+				company_letter_head.set_company_letter_head(si)
+			self.assertEqual(si.letter_head, expected, current)
+
+	def test_the_picker_script_has_no_switch(self):
+		source = open(frappe.get_app_path("steelforce_custom", "public", "js", "company_scope.js")).read()
+		self.assertNotIn("sfc_on", source)
+
+
 class TestSecondCompanyHooks(FrappeTestCase):
 	def test_only_the_switched_wrappers_are_registered(self):
 		events = frappe.get_hooks("doc_events")

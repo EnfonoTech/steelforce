@@ -129,8 +129,8 @@ function sf_render_supplier_quick_edit(supplier, data, on_saved) {
 			label: __("CR Number"),
 			default: data.cr,
 			description: sf_sqe_hint(data.waiting_supplies, "cr"),
-			// a supplier with a Tax ID carries its CR (party_documents.needs_cr)
-			mandatory_depends_on: "eval:doc.tax_id",
+			// a supplier with a Tax ID carries its CR (party_documents.needs_cr), except in the Other Supplier group
+			mandatory_depends_on: data.cr_exempt ? "" : "eval:doc.tax_id",
 		},
 		{ fieldtype: "Column Break" },
 		{

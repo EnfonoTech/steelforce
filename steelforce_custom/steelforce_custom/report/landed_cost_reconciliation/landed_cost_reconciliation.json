@@ -9,7 +9,7 @@
  "idx": 0,
  "is_standard": "Yes",
  "letterhead": null,
- "modified": "2026-11-21 12:00:00.000000",
+ "modified": "2026-11-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Steelforce Custom",
  "name": "Landed Cost Reconciliation",
@@ -40,7 +40,7 @@
    "role": "HO Accounts"
   },
   {
-   "role": "Bahrain Accountant"
+   "role": "Senior Accountant"
   },
   {
    "role": "Stock Manager"

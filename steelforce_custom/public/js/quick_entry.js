@@ -42,7 +42,7 @@ steelforce_custom.backoffice.add_quick_entry_button = function (frm) {
 };
 
 steelforce_custom.backoffice.open_quick_entry_dialog = function (frm) {
-	const company   = frm.doc.company || frappe.defaults.get_default("company");
+	const company   = frm.doc.company || steelforce_custom.backoffice.user_company();
 	const price_list = frm.doc.selling_price_list || frappe.defaults.get_default("selling_price_list");
 	const warehouse  = frm.doc.set_warehouse || "";
 

@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt, fmt_money
+from frappe.utils import cstr, flt, fmt_money
 
 from steelforce_custom.backoffice.party_completeness import only_status_fields_changed
 
@@ -213,6 +213,56 @@ def set_credit_customer_group(doc, _method=None):
 	else:
 		message = _("Customer Group set to %s, because the customer has a credit limit.") % CREDIT_CUSTOMER_GROUP
 	frappe.msgprint(message, alert=True)
+
+
+#: the Payment Terms Template of a customer who pays on the spot
+CASH_TERMS = "CASH"
+
+
+def is_cash_terms(value) -> bool:
+	return cstr(value).strip().lower() == CASH_TERMS.lower()
+
+
+def drop_credit_for_cash_terms(doc) -> bool:
+	"""A customer whose Payment Terms are changed to CASH loses its credit set-up in the same save (client, 2026-11-22: a
+	cash customer must not keep a credit limit, for better control). The Credit Limits rows go, and with them the Branch
+	Access rows: they exist only to scope that credit, and their sub-limits would otherwise exceed a company limit of
+	nothing (`validate_branch_credit_limit_allocation`). The customer is then no longer a credit customer, so none of the
+	credit customer's requirements (the supporting document, the approval route) is asked of it.
+
+	Only the moment the terms BECOME CASH counts: a customer already on CASH that is given a limit later is the credit
+	team's own choice and is left as saved. The Customer Group is left alone, as when a limit is taken away by hand
+	(`set_credit_customer_group`). A new customer, a patch, a migrate, an install and an import are not touched.
+	Returns True when it removed something."""
+	if doc.doctype != "Customer" or doc.is_new() or not is_cash_terms(doc.get("payment_terms")):
+		return False
+	flags = frappe.flags
+	if flags.in_patch or flags.in_install or flags.in_migrate or flags.in_import:
+		return False
+	before = doc.get_doc_before_save()
+	if before is None or is_cash_terms(before.get("payment_terms")):
+		return False
+	if not (doc.get("credit_limits") or doc.get("custom_branch_access")):
+		return False
+	doc.set("credit_limits", [])
+	doc.set("custom_branch_access", [])
+	# master_change adds the Credit Limits table to a request, and `notify_credit_dropped` tells the person once the save is made
+	doc.flags.cash_dropped_credit = True
+	return True
+
+
+def drop_credit_on_cash_terms(doc, _method=None):
+	"""Customer before_validate, ahead of the approval hold and the change request (hooks.py): what the person edited is
+	then judged on a customer that has already lost its credit, and a request carries the removal."""
+	drop_credit_for_cash_terms(doc)
+
+
+def notify_credit_dropped(doc, _method=None):
+	"""Customer on_update: once the save is really made (not refused into a change request), say what CASH terms took away."""
+	if doc.flags.get("cash_dropped_credit"):
+		doc.flags.cash_dropped_credit = False
+		frappe.msgprint(_("Payment Terms are CASH, so this customer's Credit Limit and Branch Access were removed."),
+			alert=True)
 
 
 def auto_add_branch_on_credit_limit(doc, method):

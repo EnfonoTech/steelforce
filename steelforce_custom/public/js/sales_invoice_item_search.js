@@ -20,7 +20,7 @@
 		const filters = {
 			has_variants: 0,
 			disabled: 0,
-			company: frm.doc.company || frappe.defaults.get_default("company"),
+			company: frm.doc.company || steelforce_custom.backoffice.user_company(),
 			// an Item Price may be limited to some branches; the quoted rate is the branch's own
 			branch: frm.doc.branch || "",
 		};

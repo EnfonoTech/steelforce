@@ -75,6 +75,14 @@ CR_FIELD = "custom_commercial_registration_number"
 # ─── the rule set ────────────────────────────────────────────────────────────────────────────────
 
 
+
+def _user_company():
+	"""The user's own company. The lower-case "company" user default is the SITE default,
+	which put an Oman user on the Bahrain company (2026-11-26)."""
+	from steelforce_custom.backoffice.company import get_user_company
+
+	return get_user_company()
+
 def get_rules(party_type: str):
 	"""The rule set document of this party type (cached by Frappe, dropped when it is saved), or None."""
 	if party_type not in PARTY_TYPES:
@@ -216,7 +224,7 @@ class Facts:
 def company_country(company=None) -> str:
 	"""The country of this company (else the user's default one), lower case: the party's company is a
 	customer's own Company, else the saving user's default company -- what the dialogs use."""
-	company = company or frappe.defaults.get_user_default("company")
+	company = company or _user_company()
 	value = frappe.db.get_value("Company", company, "country") if company else ""
 	return cstr(value).strip().lower()
 

@@ -249,6 +249,8 @@ app_include_css = [
 
 app_include_js = [
 	"/assets/steelforce_custom/js/site_switches.js",
+	"/assets/steelforce_custom/js/user_company.js",  # the user's own company, never another one's default
+	"/assets/steelforce_custom/js/company_scope.js",  # pickers kept to the document's company
 	"/assets/steelforce_custom/js/customer_selling_context.js",
 	"/assets/steelforce_custom/js/keep_typed_input.js",
 	"/assets/steelforce_custom/js/last_selling_rate.js",
@@ -764,6 +766,30 @@ doc_events = {
 		"after_rename": _BO + ".site_switches.alt_cc_rename",  # alternative cost centres (switch, off)
 	},
 }
+
+
+def _add_doc_events(doctype, event, method):
+	"""Append `method` to doc_events[doctype][event], keeping what is already registered there."""
+	slot = doc_events.setdefault(doctype, {})
+	current = slot.get(event)
+	methods = [] if current is None else list(current) if isinstance(current, (list, tuple)) else [current]
+	slot[event] = methods + [method]
+
+
+# each document kept to its own company -- Branch / Price List / Salesperson / Mode of Payment / Alternative Cost Center of
+# another company refused, the selling tax template and the letter head taken from the document's company
+# (sf_trading 0.1.173-0.1.180). Always on: with one company it changes nothing (checked on this site's documents, about
+# 3 ms per POS sale), and it is in place the day a second company is added.
+for _doctype in ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note", "POS Invoice", "Supplier Quotation",
+		"Purchase Order", "Purchase Receipt", "Purchase Invoice", "Material Request", "Stock Entry", "Stock Reconciliation",
+		"Landed Cost Voucher", "Payment Entry", "Journal Entry", "Payment Request", "Payment Advice", "Expense Claim",
+		"Item", "Item Group", "Brand", "Customer"):
+	_add_doc_events(_doctype, "validate", _BO + ".company_scope.validate_company_links")
+for _doctype in ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note", "Purchase Order", "Purchase Receipt",
+		"Purchase Invoice", "Payment Entry", "Material Request", "Stock Entry", "Journal Entry"):
+	_add_doc_events(_doctype, "validate", _BO + ".company_letter_head.set_company_letter_head")
+for _doctype in ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note", "POS Invoice"):
+	_add_doc_events(_doctype, "before_validate", _BO + ".sales_tax_template.replace_other_company_template")
 
 boot_session = [
 	_BO + ".purchase_receipt_gate.boot_session",  # Purchase Receipt lock (switch, off)

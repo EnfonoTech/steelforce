@@ -102,7 +102,7 @@ steelforce_custom.backoffice.get_default_item_for_stock_availability = function(
 };
 
 steelforce_custom.backoffice.open_stock_availability_dialog = function(frm, default_item_code) {
-	const company = frm.doc.company || frappe.defaults.get_default("company");
+	const company = frm.doc.company || steelforce_custom.backoffice.user_company();
 
 	const d = new frappe.ui.Dialog({
 		title: __("Stock Availability"),

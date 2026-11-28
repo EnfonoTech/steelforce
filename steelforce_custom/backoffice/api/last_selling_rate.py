@@ -2,6 +2,14 @@ import frappe
 from frappe import _
 
 
+
+def _user_company():
+	"""The user's own company. The lower-case "company" user default is the SITE default,
+	which put an Oman user on the Bahrain company (2026-11-26)."""
+	from steelforce_custom.backoffice.company import get_user_company
+
+	return get_user_company()
+
 def _permission_conditions():
 	"""
 	Build WHERE conditions and params for user-permitted Company and Cost Center.
@@ -49,7 +57,7 @@ def get_last_selling_rate(item_code, company=None):
 	
 	# Get company from context or use default
 	if not company:
-		company = frappe.defaults.get_user_default("company")
+		company = _user_company()
 	
 	# Build filters
 	filters = {

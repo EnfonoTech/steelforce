@@ -459,7 +459,8 @@ class TestCreateAdvicesFromDocuments(FrappeTestCase):
             if t["allowed"] == wf.ROLE_APPROVER and t["next_state"] == "Pending Accountant"
         ]
         self.assertEqual(len(rows), 1)
-        self.assertIn("<= 500", rows[0]["condition"])
+        # the limit is the advice company's own (Company form), BHD 500 when it sets none
+        self.assertIn("(doc.payment_amount or 0) <= %s" % wf.LIMIT_EXPR, rows[0]["condition"])
         self.assertIn('doc.approval_route == "Accountant"', rows[0]["condition"])
 
     def test_the_accountants_large_direct_advice_goes_to_finance(self):
@@ -473,7 +474,7 @@ class TestCreateAdvicesFromDocuments(FrappeTestCase):
             and "Accountant" in (t["condition"] or "")
         ]
         self.assertEqual(len(rows), 1)
-        self.assertIn("> 500", rows[0]["condition"])
+        self.assertIn("(doc.payment_amount or 0) > %s" % wf.LIMIT_EXPR, rows[0]["condition"])
 
     def test_the_other_preparers_are_not_capped(self):
         """The limit is about who raised it; Branch Head and Purchase Assistant are unaffected."""

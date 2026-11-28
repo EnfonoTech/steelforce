@@ -71,6 +71,20 @@ def make_sales_invoice_from_quotation(source_name):
 			if val and frappe.db.has_column("Sales Invoice Item", dim):
 				si_item.set(dim, val)
 
+	# Source Warehouse. frappe.new_doc filled it with the user's own default (a User Permission marked
+	# default), and no branch event runs on a mapped form, so an SFSS salesman invoicing an SFSB quotation
+	# got branch, cost center and rows in SFSB but the Source Warehouse in SFSS (Sales Invoice 20010013374).
+	branch_warehouse = None
+	if si.get("branch"):
+		from steelforce_custom.backoffice.branch_defaults import get_branch_dimension_defaults
+
+		branch_warehouse = get_branch_dimension_defaults(si.branch).get("set_warehouse")
+	warehouse = source_warehouse_for(
+		qot.get("set_warehouse"), [row.get("warehouse") for row in si.items], branch_warehouse
+	)
+	if warehouse:
+		si.set_warehouse = warehouse
+
 	# Taxes
 	for tax in qot.taxes:
 		si.append("taxes", {
@@ -85,6 +99,17 @@ def make_sales_invoice_from_quotation(source_name):
 	si.run_method("calculate_taxes_and_totals")
 
 	return si.as_dict()
+
+
+def source_warehouse_for(quotation_warehouse, row_warehouses, branch_warehouse=None):
+	"""The Source Warehouse a Sales Invoice made from a Quotation starts with: the quotation's own, else the one
+	warehouse all its rows share, else the branch's default warehouse. None leaves the field as it is."""
+	if quotation_warehouse:
+		return quotation_warehouse
+	shared = {warehouse for warehouse in row_warehouses or () if warehouse}
+	if len(shared) == 1:
+		return shared.pop()
+	return branch_warehouse or None
 
 
 def get_dashboard_data(data):

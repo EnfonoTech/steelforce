@@ -204,6 +204,8 @@ def branch_price_list(doc, method=None):
 		from steelforce_custom.backoffice import branch_price_list as bpl
 
 		bpl.apply_branch_price_list(doc, method)
+		# then every item row names the list that priced it (sf_trading 0.1.176)
+		bpl.fill_row_price_lists(doc, method)
 
 
 def branch_price_list_guard(doc, method=None):

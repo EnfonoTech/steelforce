@@ -62,7 +62,7 @@ function sf_party_dialog_expiry_rule(d) {
 }
 
 function sf_open_create_supplier_dialog(frm) {
-    var company = frm.doc.company || frappe.defaults.get_default("company");
+    var company = frm.doc.company || steelforce_custom.backoffice.user_company();
 
     var OVERRIDE_ROLES = ["Purchase Manager", "Purchase Master Manager", "System Manager"];
     var can_override = (frappe.user_roles || []).some(function (r) {
@@ -219,8 +219,8 @@ function sf_open_create_supplier_dialog(frm) {
                     fieldtype: "Data",
                     label: __("CR Number"),
                     depends_on: b2b + " || doc.tax_id",
-                    // a supplier with a Tax ID carries its CR (party_documents.needs_cr)
-                    mandatory_depends_on: "eval:doc.tax_id",
+                    // a supplier with a Tax ID carries its CR (party_documents.needs_cr), except in the Other Supplier group
+                    mandatory_depends_on: "eval:doc.tax_id && !(window.SF_CR_EXEMPT_SUPPLIER_GROUPS || ['other supplier']).includes(String(doc.supplier_group || '').trim().toLowerCase())",
                 },
                 // ── Address Details ──────────────────────────────────────────
                 {

@@ -7,6 +7,14 @@ from frappe.utils import cint
 VAT_OVERRIDE_ROLES = {"Sales Manager", "Sales Master Manager", "System Manager"}
 
 
+
+def _user_company():
+    """The user's own company. The lower-case "company" user default is the SITE default,
+    which put an Oman user on the Bahrain company (2026-11-26)."""
+    from steelforce_custom.backoffice.company import get_user_company
+
+    return get_user_company()
+
 def _can_override_vat_duplicate():
     user = frappe.session.user
     if user == "Administrator":
@@ -52,9 +60,15 @@ def _resolve_customer_group(customer_group=None, customer_type=None):
     return customer_group
 
 
-def _get_default_territory():
+def _get_default_territory(company=None):
+    """The company's own territory (one named after its country) when there is one, else the
+    Selling Settings default -- which is Bahrain's, for every company (2026-11-26)."""
+    from steelforce_custom.backoffice.company import company_territory
+
     return (
-        frappe.db.get_single_value("Selling Settings", "territory") or "All Territories"
+        company_territory(company)
+        or frappe.db.get_single_value("Selling Settings", "territory")
+        or "All Territories"
     )
 
 
@@ -98,7 +112,7 @@ def create_customer_with_address(
 
     # Resolve company and country
     if not company:
-        company = frappe.defaults.get_user_default("company")
+        company = _user_company()
     company_country = (
         frappe.db.get_value("Company", company, "country") if company else ""
     ) or ""
@@ -168,7 +182,7 @@ def create_customer_with_address(
         "customer_name": customer_name,
         "customer_type": customer_type,
         "customer_group": _resolve_customer_group(customer_group, customer_type),
-        "territory": _get_default_territory(),
+        "territory": _get_default_territory(company),
         "default_currency": default_currency,
         "tax_id": tax_id or None,
         "mobile_no": mobile_no,

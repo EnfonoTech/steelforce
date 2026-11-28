@@ -575,6 +575,11 @@ def _would_be(doctype: str, name: str, payload: dict, flags: dict | None = None)
 	for fieldname, value in (payload.get("tables") or {}).items():
 		doc.set(fieldname, value["new"])
 	doc._doc_before_save = frappe.get_doc(doctype, name)
+	if doctype == "Customer":
+		# CASH terms take the credit set-up away in the save itself (a request made before that rule holds only the terms)
+		from steelforce_custom.backoffice import customer_permission as cp
+
+		cp.drop_credit_for_cash_terms(doc)
 	return doc
 
 
@@ -811,6 +816,10 @@ def intercept(doc, _method=None) -> bool:
 	parts = changed_parts(doc, before)
 	if not parts:
 		return False
+	if doc.flags.get("cash_dropped_credit") and "credit_limits" not in parts:
+		# the Credit Limits table is free of approval on its own, but CASH terms have just taken it away
+		# (customer_permission.drop_credit_for_cash_terms): the request says so, and the approver sees it
+		parts.append("credit_limits")
 	payload = build_payload(doc, before, parts)
 	# one request at a time: lock the master so two saves at the same moment cannot both pass this check
 	frappe.db.get_value(doc.doctype, doc.name, "name", for_update=True)

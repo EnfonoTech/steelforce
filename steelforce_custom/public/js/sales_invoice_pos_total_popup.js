@@ -931,7 +931,7 @@ function sf_set_credit_limit(frm) {
 		return;
 	}
 
-	var company = frm.doc.company || frappe.defaults.get_default("company");
+	var company = frm.doc.company || steelforce_custom.backoffice.user_company();
 
 	// Step 1: get credit limit from Customer doc
 	frappe.db.get_doc("Customer", frm.doc.customer).then(function (cust) {

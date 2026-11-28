@@ -36,11 +36,22 @@ def set_template_by_currency(doc, method=None):
 	if not doc.get("company") or not doc.get("currency"):
 		return
 
+	current = doc.get("taxes_and_charges")
+	# Another company's template is never right here: its rows carry that company's VAT accounts
+	# and ERPNext refuses the save ("Account ... does not belong to company"). It arrives through a
+	# Tax Rule with no company (Steel Force's "Other Supplier" rule names Bahrain's VAT 0% - SFB) or
+	# a document copied across companies (2026-11-26, Oman go-live).
+	foreign = bool(current) and _of_another_company(current, doc.company)
+
 	expected = get_expected_template(doc.company, doc.currency, doc.get("supplier"))
+	if not expected and foreign:
+		expected = _get_default_template(doc.company)
 	if not expected:
+		if foreign:
+			doc.taxes_and_charges = None
+			doc.set("taxes", [])
 		return
 
-	current = doc.get("taxes_and_charges")
 	if current == expected:
 		# Template already right — just fill the rows if the table is empty
 		# (e.g. API inserts that pass only taxes_and_charges).
@@ -48,8 +59,8 @@ def set_template_by_currency(doc, method=None):
 			_apply_template(doc, expected)
 		return
 
-	# Respect a deliberately chosen template outside the managed set.
-	if current and current not in _managed_templates(doc.company):
+	# Respect a deliberately chosen template outside the managed set -- of this company only.
+	if current and not foreign and current not in _managed_templates(doc.company):
 		return
 
 	_apply_template(doc, expected)
@@ -95,6 +106,11 @@ def _get_no_tax_id_template(company):
 		{"company": company, "custom_for_no_tax_id_supplier": 1, "disabled": 0},
 		"name",
 	)
+
+
+def _of_another_company(template, company):
+	owner = frappe.db.get_value("Purchase Taxes and Charges Template", template, "company")
+	return bool(owner) and owner != company
 
 
 def _managed_templates(company):

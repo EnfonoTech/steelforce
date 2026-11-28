@@ -3,6 +3,14 @@ from frappe import _
 from erpnext.stock.utils import get_stock_balance
 
 
+def _user_company():
+	"""The user's own company. The lower-case "company" user default is the SITE default,
+	which put an Oman user on the Bahrain company (2026-11-26)."""
+	from steelforce_custom.backoffice.company import get_user_company
+
+	return get_user_company()
+
+
 @frappe.whitelist()
 def get_item_warehouse_stock(item_code, company=None, limit=None, target_warehouse=None):
 	"""
@@ -23,7 +31,7 @@ def get_item_warehouse_stock(item_code, company=None, limit=None, target_warehou
 	
 	# Get company from context or use default
 	if not company:
-		company = frappe.defaults.get_user_default("company")
+		company = _user_company()
 	
 	if not company:
 		frappe.throw(_("Please set a default company"))

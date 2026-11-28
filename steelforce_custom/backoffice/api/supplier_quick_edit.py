@@ -129,6 +129,8 @@ def get_quick_edit_data(supplier: str) -> dict:
 		"tax_id": doc.get("tax_id"),
 		# a supplier with a Tax ID carries its CR (party_documents.needs_cr)
 		"cr_required": pd.needs_cr(doc),
+		# the Other Supplier group holds no CR (party_documents.CR_EXEMPT_SUPPLIER_GROUPS)
+		"cr_exempt": pd.cr_exempt(doc),
 		"cr": doc.get(pd.CR_FIELD),
 		"payment_terms": doc.get("payment_terms"),
 		"mobile": mobile,
@@ -226,7 +228,10 @@ def _save_address(supplier: str, line1: str, city: str) -> None:
 		address = frappe.new_doc("Address")
 		address.address_title = frappe.db.get_value(PARTY, supplier, "supplier_name") or supplier
 		address.address_type = "Billing"
-		address.country = frappe.db.get_value(PARTY, supplier, "country") or "Bahrain"
+		# the supplier's own country, else the user's company's (was "Bahrain")
+		from steelforce_custom.backoffice.company import company_country
+
+		address.country = frappe.db.get_value(PARTY, supplier, "country") or company_country()
 		address.append("links", {"link_doctype": PARTY, "link_name": supplier})
 	if line1:
 		address.address_line1 = line1

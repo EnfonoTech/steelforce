@@ -71,13 +71,21 @@ ADDRESS_REQUIRED = (
 )
 
 
+
+def _user_company():
+	"""The user's own company. The lower-case "company" user default is the SITE default,
+	which put an Oman user on the Bahrain company (2026-11-26)."""
+	from steelforce_custom.backoffice.company import get_user_company
+
+	return get_user_company()
+
 def digits(value) -> str:
 	return re.sub(r"\D", "", cstr(value))
 
 
 def is_saudi(company: str | None = None) -> bool:
 	"""Whether this company (else the user's default one) is in Saudi Arabia."""
-	company = company or frappe.defaults.get_user_default("company")
+	company = company or _user_company()
 	country = frappe.db.get_value("Company", company, "country") if company else ""
 	return cstr(country).strip().lower() == "saudi arabia"
 
@@ -206,7 +214,9 @@ def _linked_parties(doc) -> list[tuple[str, str]]:
 
 
 def _party_saudi(doctype: str, name: str) -> bool:
-	company = frappe.db.get_value("Customer", name, "custom_company") if doctype == "Customer" else None
+	# this site's Customer has no custom_company (sf_trading's one-company customer): the user's company then
+	has_company = doctype == "Customer" and frappe.get_meta("Customer").has_field("custom_company")
+	company = frappe.db.get_value("Customer", name, "custom_company") if has_company else None
 	return is_saudi(company)
 
 

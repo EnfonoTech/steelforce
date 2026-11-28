@@ -37,7 +37,13 @@ function sf_restrict_price_list_field(frm) {
 	frm.set_query(fieldname, function () {
 		return {
 			query: "steelforce_custom.backoffice.branch_price_list.branch_price_list_query",
-			filters: { branch: frm.doc.branch || "", kind: sf_price_kind(frm) },
+			// company + currency: only this company's lists (sf_trading/company_scope.py)
+			filters: {
+				branch: frm.doc.branch || "",
+				kind: sf_price_kind(frm),
+				company: frm.doc.company || "",
+				currency: frm.doc.currency || "",
+			},
 		};
 	});
 }

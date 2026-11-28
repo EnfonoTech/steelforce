@@ -931,7 +931,7 @@ function sf_set_credit_limit(frm) {
 		frm.doc.custom_credit_limit = 0; frm.refresh_field("custom_credit_limit"); return;
 	}
 	const customer = frm.doc.customer;
-	const company = frm.doc.company || frappe.defaults.get_default("company");
+	const company = frm.doc.company || steelforce_custom.backoffice.user_company();
 	// the limit and what the Credit invoices already used of it come in the one shared answer
 	steelforce_custom.backoffice.customer_context(customer, company).then(function(ctx) {
 		if (frm.doc.customer !== customer) return;

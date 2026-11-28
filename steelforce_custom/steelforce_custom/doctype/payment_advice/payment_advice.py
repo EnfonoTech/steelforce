@@ -56,14 +56,23 @@ BUILDER_PARTY_TYPES = ("Supplier", "Customer")
 # here and stored on the document, because the approval workflow's conditions run through
 # frappe.safe_eval with a deliberately tiny globals set — no len(), no flt(), no way to walk
 # the references table. A condition can compare a stored string and nothing more.
-ROUTE_ACCOUNTANT = "Accountant"            # straight to the Bahrain Accountant
+ROUTE_ACCOUNTANT = "Accountant"            # straight to the Senior Accountant
 ROUTE_PURCHASE_MANAGER = "Purchase Manager"  # several POs: Purchase Manager, then Finance
 ROUTE_HO_ACCOUNTS = "HO Accounts"          # overdue invoices: HO Accounts, then Finance
 ROUTE_FINANCE = "Finance"                  # over the limit: GM or Finance Manager
 
 # Above this, an advice against invoices that are not overdue still needs GM/Finance sign-off.
-# The rule is "more than BHD 500", so the limit itself goes straight through.
+# The rule is "more than 500" in the advice's company currency, so the limit itself goes
+# straight through. Each company sets its own figure on the Company form (Payment Advice
+# Finance Limit); this is the figure for a company that has not, which is Bahrain's BHD 500.
 FINANCE_APPROVAL_LIMIT = 500.0
+
+
+def finance_approval_limit(company=None):
+    """The finance-approval limit for a company, in its own currency."""
+    from steelforce_custom.backoffice.company import PAYMENT_ADVICE_LIMIT_FIELD, company_limit
+
+    return company_limit(company, PAYMENT_ADVICE_LIMIT_FIELD, FINANCE_APPROVAL_LIMIT)
 
 # Reference types per party type, copied from ERPNext's own Payment Entry
 # (PaymentEntry.get_valid_reference_doctypes) so an advice can never carry a reference its
@@ -885,15 +894,16 @@ def workflow_controls_submission(company=None):
 def compute_approval_route(advice):
     """Which approval route this advice takes, from what it is paying for.
 
-    The rules, in the order they are tested:
+    The rules, in the order they are tested ("the limit" is the advice company's Payment Advice
+    Finance Limit on the Company form -- BHD 500 for Bahrain, finance_approval_limit):
 
       1. any overdue Purchase Invoice   → HO Accounts, then GM/Finance, then the Accountant
       2. any Purchase Order that is either one of several, or on its own worth more than
-         BHD 500                        → Purchase Manager, then GM/Finance, then the Accountant
-      3. a single Purchase Order at or below BHD 500 → straight to the Accountant
+         the limit                        → Purchase Manager, then GM/Finance, then the Accountant
+      3. a single Purchase Order at or below the limit → straight to the Accountant
       4. invoices, none overdue:
-           BHD 500 or less              → straight to the Accountant
-           more than BHD 500            → GM or Finance Manager, then the Accountant
+           the limit or less              → straight to the Accountant
+           more than the limit            → GM or Finance Manager, then the Accountant
 
     Orders and invoices part company above the limit. A large order goes through the Purchase
     Manager first, because somebody who knows the purchase should see it before Finance does;
@@ -917,10 +927,11 @@ def compute_approval_route(advice):
     # One order or several, the purchase route applies as soon as the money is worth a second
     # opinion from the person who knows the purchase.
     amount = route_amount(advice)
-    if orders and (len(orders) > 1 or amount > FINANCE_APPROVAL_LIMIT):
+    limit = finance_approval_limit(advice.get("company"))
+    if orders and (len(orders) > 1 or amount > limit):
         return ROUTE_PURCHASE_MANAGER
 
-    if amount <= FINANCE_APPROVAL_LIMIT:
+    if amount <= limit:
         return ROUTE_ACCOUNTANT
 
     return ROUTE_FINANCE

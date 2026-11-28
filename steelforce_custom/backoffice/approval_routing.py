@@ -23,7 +23,10 @@ approval is the one that posts it, and the engine posts as the approving user, s
 read / write / submit on Stock Reconciliation it needs (`grant_second_approver_access`).
 Since 2026-11-17 the second approval is only for a count whose net Difference Amount is more than
 SR_SMALL_LIMIT (100 BHD) either way: up to that, the Inventory Head's Approve posts it
-(`ensure_small_count_approval`, on the two Approve transitions' conditions).
+(`ensure_small_count_approval`, on the two Approve transitions' conditions). Since 2026-11-26 the
+figure is each company's own, in its own currency (Company > Stock Reconciliation Small Limit,
+read by the condition itself); a company that has not set it keeps the 100 (`ensure_company_sr_limit`
+moves an existing workflow's fixed-figure conditions over).
 
 The workflows themselves are site records, the way every other approval on this site is kept;
 `ensure_workflows` creates them (idempotently) on a site that asks for them, and
@@ -34,6 +37,8 @@ Operations Head role is a site decision: nothing here assigns it.
 import frappe
 from frappe import _
 from frappe.utils import cint, cstr
+
+from steelforce_custom.backoffice.company import SR_SMALL_LIMIT_FIELD, company_limit_expr
 
 SALES_ORDER = "Sales Order"
 QUOTATION = "Quotation"
@@ -66,13 +71,19 @@ SR_SECOND_ROLE = "Operations Head"
 #: what the role needs on a Stock Reconciliation for the engine to post it as that user (it saves and
 #: then submits as the approver); no create, no cancel, no amend
 SR_SECOND_PERMISSIONS = ("read", "write", "submit")
-#: a count whose net difference is this much or less (in the company currency, BHD) is approved by the Inventory
-#: Head alone and posts at once; a bigger one goes on to the Operations Head (client, 2026-11-17: "100 BD below")
+#: a count whose net difference is this much or less (in the company currency) is approved by the Inventory
+#: Head alone and posts at once; a bigger one goes on to the Operations Head (client, 2026-11-17: "100 BD below").
+#: The figure is per company (Company > Stock Reconciliation Small Limit); this is the default for a company
+#: that has not set one.
 SR_SMALL_LIMIT = 100
 # the PM engine evaluates a condition with `doc` and `frappe` only (no abs, no flt), so the amount is read plainly
 _SR_AMOUNT = '(doc.get("difference_amount") or 0)'
-SR_BIG_CONDITION = "(%s > %s or %s < -%s)" % (_SR_AMOUNT, SR_SMALL_LIMIT, _SR_AMOUNT, SR_SMALL_LIMIT)
-SR_SMALL_CONDITION = "(%s <= %s and %s >= -%s)" % (_SR_AMOUNT, SR_SMALL_LIMIT, _SR_AMOUNT, SR_SMALL_LIMIT)
+_SR_LIMIT = company_limit_expr(SR_SMALL_LIMIT_FIELD, SR_SMALL_LIMIT)
+SR_BIG_CONDITION = "(%s > %s or %s < -%s)" % (_SR_AMOUNT, _SR_LIMIT, _SR_AMOUNT, _SR_LIMIT)
+SR_SMALL_CONDITION = "(%s <= %s and %s >= -%s)" % (_SR_AMOUNT, _SR_LIMIT, _SR_AMOUNT, _SR_LIMIT)
+#: the same two conditions as written before the limit moved to the Company form (fixed 100)
+_SR_FIXED_BIG = "(%s > %s or %s < -%s)" % (_SR_AMOUNT, SR_SMALL_LIMIT, _SR_AMOUNT, SR_SMALL_LIMIT)
+_SR_FIXED_SMALL = "(%s <= %s and %s >= -%s)" % (_SR_AMOUNT, SR_SMALL_LIMIT, _SR_AMOUNT, SR_SMALL_LIMIT)
 
 # indicator colour for a Workflow State this module has to create
 STATE_STYLES = {SUBMITTED: "Primary", REQUESTED: "Warning", CANCELLED: "Danger", "Pending": "Warning",
@@ -459,6 +470,35 @@ def ensure_small_count_approval() -> bool:
 	except ImportError:
 		pass
 	return True
+
+
+def ensure_company_sr_limit() -> bool:
+	"""Move an existing Stock Reconciliation Approval's fixed-100 conditions onto the per-company limit.
+
+	Only a condition that is exactly the one ensure_small_count_approval wrote is replaced; one somebody
+	edited by hand is left as it is. Written straight into the rows for the same reason as there (saving the
+	PM Workflow stamps every blank workflow state). Idempotent. Returns whether it changed anything."""
+	if not frappe.db.exists("PM Workflow", SR_WORKFLOW):
+		return False
+	changed = False
+	for old, new in ((_SR_FIXED_BIG, SR_BIG_CONDITION), (_SR_FIXED_SMALL, SR_SMALL_CONDITION)):
+		for name in frappe.get_all("PM Workflow Transition", filters={"parent": SR_WORKFLOW,
+				"parenttype": "PM Workflow", "condition": old}, pluck="name"):
+			frappe.db.set_value("PM Workflow Transition", name, "condition", new, update_modified=False)
+			changed = True
+	if changed:
+		_clear_workflow_cache()
+	return changed
+
+
+def _clear_workflow_cache():
+	frappe.clear_cache(doctype=STOCK_RECONCILIATION)
+	try:
+		from permission_manager.permission_manager.workflow import clear_workflow_doctype_cache
+
+		clear_workflow_doctype_cache()
+	except ImportError:
+		pass
 
 
 TRANSFER_WORKFLOW = "Stock Entry - Material Transfer"

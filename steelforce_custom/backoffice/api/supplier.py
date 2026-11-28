@@ -7,6 +7,14 @@ from frappe.utils import cint
 VAT_OVERRIDE_ROLES = {"Purchase Manager", "Purchase Master Manager", "System Manager"}
 
 
+
+def _user_company():
+    """The user's own company. The lower-case "company" user default is the SITE default,
+    which put an Oman user on the Bahrain company (2026-11-26)."""
+    from steelforce_custom.backoffice.company import get_user_company
+
+    return get_user_company()
+
 def _can_override_vat_duplicate():
     user = frappe.session.user
     if user == "Administrator":
@@ -69,6 +77,7 @@ def create_supplier_with_address(
 ):
     from steelforce_custom.backoffice.party_documents import (
         completeness_exempt_group,
+        cr_exempt_group,
         dialog_document_row,
         document_exempt_group,
         rules_from,
@@ -95,7 +104,7 @@ def create_supplier_with_address(
 
     # Resolve company and country
     if not company:
-        company = frappe.defaults.get_user_default("company")
+        company = _user_company()
     company_country = (
         frappe.db.get_value("Company", company, "country") if company else ""
     ) or ""
@@ -139,8 +148,9 @@ def create_supplier_with_address(
             if pincode and len(re.sub(r"\D", "", str(pincode))) != 5:
                 frappe.throw(_("Postal Code must be exactly 5 digits."))
 
-    # a supplier with a Tax ID carries its CR (party_documents.needs_cr)
-    if (tax_id or "").strip() and not (commercial_registration_number or "").strip():
+    # a supplier with a Tax ID carries its CR (party_documents.needs_cr), except in the Other Supplier group
+    if ((tax_id or "").strip() and not (commercial_registration_number or "").strip()
+            and not cr_exempt_group(group)):
         frappe.throw(_("CR Number is required for a supplier with a Tax ID."))
 
     # VAT duplicate check
@@ -176,6 +186,11 @@ def create_supplier_with_address(
         "custom_mobile_no": mobile_no,
         "payment_terms": payment_terms or None,
     })
+    # raised from a document of a company: the supplier's own payable ledger is made in THAT company
+    # (party_accounts.create_supplier_payable_account fills a row that has no account), not only in
+    # the raising user's own company
+    if company and frappe.get_cached_value("Company", company, "default_payable_account"):
+        supplier.append("accounts", {"company": company})
     # the upload is the supplier's first supporting document (steelforce_custom/backoffice/party_documents.py)
     if attachment:
         supplier.append("custom_supporting_documents",

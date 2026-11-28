@@ -208,7 +208,8 @@ def _payload(summary, scope, company=None):
     }
 
     return {
-        "title": _("Overdue invoices"),
+        # one alert per company (each in its own currency), so the title says which
+        "title": _("Overdue invoices") + (" · %s" % company if company else ""),
         "message": message,
         "count": count,
         "outstanding": flt(outstanding, 3),
@@ -348,10 +349,32 @@ def _notify(user, scope, summary, company=None, as_on=None, email_allowed=False)
 
 # ── Entry points ──────────────────────────────────────────────────────────────────
 
+def _companies_with_overdue(as_on=None):
+    companies = set()
+    for doctype in ("Sales Invoice", "Purchase Invoice"):
+        companies.update(frappe.get_all(doctype, filters=_overdue_filters(None, as_on),
+                                        pluck="company", distinct=True, ignore_permissions=True))
+    return sorted(c for c in companies if c)
+
+
+def _alert_companies(user, active):
+    """The companies a user hears about: those their Company permissions allow, or every one with
+    something overdue for a user with no Company restriction."""
+    permitted = set(frappe.get_all("User Permission", filters={"user": user, "allow": "Company"},
+                                   pluck="for_value"))
+    return [c for c in active if not permitted or c in permitted]
+
+
 def notify_overdue_invoices(company=None):
-    """Daily scheduler entry — alert every AR/AP role holder about overdue invoices."""
-    summary = _overdue_summary(company=company)
-    if not (summary["sales"]["count"] or summary["purchase"]["count"]):
+    """Daily scheduler entry — alert every AR/AP role holder about overdue invoices.
+
+    One alert per company, in that company's currency, to the users of that company. It used to
+    add every company's outstanding together (BHD and OMR as one figure) and send each role holder
+    every company's invoices (2026-11-26, Oman go-live)."""
+    active = [company] if company else _companies_with_overdue()
+    summaries = {c: _overdue_summary(company=c) for c in active}
+    active = [c for c in active if summaries[c]["sales"]["count"] or summaries[c]["purchase"]["count"]]
+    if not active:
         return
 
     email_allowed = _outgoing_email_configured()
@@ -362,7 +385,8 @@ def notify_overdue_invoices(company=None):
         )
 
     for user, scope in _users_by_scope().items():
-        _notify(user, scope, summary, company=company, email_allowed=email_allowed)
+        for each in _alert_companies(user, active):
+            _notify(user, scope, summaries[each], company=each, email_allowed=email_allowed)
 
 
 @frappe.whitelist()
@@ -379,6 +403,11 @@ def check_overdue_now(company=None):
         frappe.throw(_("Not permitted to read invoices"), frappe.PermissionError)
 
     user = frappe.session.user
+    # the caller's own company, never every company's figures added together
+    if not company:
+        from steelforce_custom.backoffice.company import get_user_company
+
+        company = get_user_company()
     summary = _overdue_summary(company=company)
     scope = _users_by_scope().get(user, "both")
     email_configured = _outgoing_email_configured()

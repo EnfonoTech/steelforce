@@ -20,8 +20,10 @@ either field. Eight documents carried the mismatch and the accounting was untouc
 
 The rule is deliberately narrow:
 
-* only `Cost Center` and `Warehouse` links are considered. Company, Branch, Customer, Supplier,
-  Sales Person and every other restricted doctype keep enforcing exactly as configured.
+* only `Cost Center` and `Warehouse` links are considered, plus the two named Mode of Payment
+  note fields in `NOTE_ONLY_PAYMENT_MODES`. Company, Branch, Customer, Supplier, Sales Person and
+  every other restricted doctype keep enforcing exactly as configured -- a Payment Entry's own
+  Mode of Payment included.
 * only **submittable** doctypes -- the transactions people list -- are touched, never masters.
   A master's own fields are chosen by hand, not inherited from whoever opened the form.
 * the fields that genuinely say where a document belongs (`ENFORCING`) keep enforcing.
@@ -52,6 +54,45 @@ ENFORCING = frozenset(
 )
 
 FLAG = "ignore_user_permissions"
+
+# Mode of Payment is restricted per branch (Cash-SFSB / Cash-SFSS ...) and that is right where the
+# mode IS the document's business: a Payment Entry, a POS payments row. These two are only a note
+# of how a sale is settled, and they carry whichever mode the person who raised the document has
+# marked `is_default` -- so an invoice raised by an SFSS salesman for SFSB held `Cash-SFSS` in both
+# (the form moved branch, cost centre and warehouse to SFSB and left the mode), and every SFSB user
+# got "Not permitted: ... Payment Schedule ... linked to Mode of Payment 'Cash-SFSS'" opening it.
+# Sales Invoice 20010013236, a Credit sale that should carry no payment mode at all, 2026-11-22.
+# The flag stops both halves: the document no longer decides who may open it, and the default is
+# no longer copied in (`create_new.get_user_default_value` skips a flagged Link field).
+NOTE_ONLY_PAYMENT_MODES = (
+	# core: the optional mode on a payment term row; read only by Payment Request
+	("Payment Schedule", "mode_of_payment"),
+	# vansale's memo of the mode chosen on a draft cash sale until submit makes the Payment Entry
+	("Sales Invoice", "custom_vansale_payment_mode"),
+)
+
+
+def payment_mode_fields() -> list[frappe._dict]:
+	"""The note-only Mode of Payment fields on this site that still gate who may open a document.
+
+	A doctype or field the site does not have (vansale is not installed everywhere) is skipped,
+	and one already flagged -- on the field itself or through a Property Setter -- is not returned.
+	"""
+	rows = []
+	for doctype, fieldname in NOTE_ONLY_PAYMENT_MODES:
+		df = frappe.get_meta(doctype).get_field(fieldname)
+		if not df or df.get(FLAG):
+			continue
+		rows.append(
+			frappe._dict(
+				doctype=doctype,
+				fieldname=fieldname,
+				custom_field=frappe.db.get_value(
+					"Custom Field", {"dt": doctype, "fieldname": fieldname}, "name"
+				),
+			)
+		)
+	return rows
 
 
 def secondary_fields() -> list[frappe._dict]:
@@ -115,9 +156,10 @@ def is_flagged(doctype: str, fieldname: str) -> bool:
 
 
 def apply() -> dict:
-	"""after_migrate: stop a secondary Cost Center / Warehouse field from deciding visibility."""
+	"""after_migrate: stop a secondary Cost Center / Warehouse field, or a note-only Mode of Payment
+	field, from deciding visibility."""
 	marked = []
-	for row in secondary_fields():
+	for row in [*secondary_fields(), *payment_mode_fields()]:
 		if row.get("custom_field"):
 			# a Custom Field owns the property itself; a Property Setter on top of one is a
 			# second place to look when somebody later asks why the field behaves as it does

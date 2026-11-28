@@ -87,19 +87,24 @@ def ensure_cards():
 		}).insert(ignore_permissions=True, set_name=name)
 
 
+# The company every chart is drawn for is the VIEWER's, evaluated in the browser each time the
+# chart loads (Dashboard Chart dynamic filters). It used to be written into the filters as the
+# site's default company, so every country saw Bahrain's figures (2026-11-26, Oman go-live).
+USER_COMPANY_JS = "frappe.defaults.get_user_default('Company')"
+
+
 def ensure_charts():
-	company, fiscal_year = _defaults()
-	report_filters = json.dumps({"company": company, "fiscal_year": fiscal_year,
-	                             "basis": "Net of VAT"})
+	_company, fiscal_year = _defaults()
+	report_filters = json.dumps({"fiscal_year": fiscal_year, "basis": "Net of VAT"})
+	report_dynamic = json.dumps({"company": USER_COMPANY_JS})
 	group_by_filters = json.dumps([
 		["Sales Invoice", "docstatus", "=", 1],
-		["Sales Invoice", "company", "=", company],
 	])
+	group_by_dynamic = json.dumps([["Sales Invoice", "company", "=", USER_COMPANY_JS]])
 	# without this the chart is topped by a "null" bar worth 750k: every invoice raised before
 	# the sales person field became mandatory on 15 July 2026
 	person_filters = json.dumps([
 		["Sales Invoice", "docstatus", "=", 1],
-		["Sales Invoice", "company", "=", company],
 		["Sales Invoice", "custom_sales_person", "is", "set"],
 	])
 
@@ -110,6 +115,7 @@ def ensure_charts():
 			"group_by_type": "Sum", "group_by_based_on": "branch",
 			"aggregate_function_based_on": "base_net_total", "number_of_groups": 0,
 			"type": "Bar", "filters_json": group_by_filters, "timespan": "Last Year",
+			"dynamic_filters_json": group_by_dynamic,
 		},
 		{
 			"name": "SF Sales by Sales Person", "chart_name": "SF Sales by Sales Person",
@@ -117,19 +123,22 @@ def ensure_charts():
 			"group_by_type": "Sum", "group_by_based_on": "custom_sales_person",
 			"aggregate_function_based_on": "base_net_total", "number_of_groups": 0,
 			"type": "Bar", "filters_json": person_filters, "timespan": "Last Year",
+			"dynamic_filters_json": group_by_dynamic,
 		},
 		{
 			"name": "SF Target vs Actual by Month", "chart_name": "SF Target vs Actual by Month",
 			"chart_type": "Report", "report_name": "Sales Target Monthly Trend",
 			"x_field": "month", "type": "Bar", "filters_json": report_filters,
+			"dynamic_filters_json": report_dynamic,
 			"y_axis": [{"y_field": "target_amount"}, {"y_field": "actual_amount"}],
 		},
 		{
 			"name": "SF Achievement by Branch", "chart_name": "SF Achievement by Branch",
 			"chart_type": "Report", "report_name": "Sales Target Scorecard",
 			"x_field": "dimension_value", "type": "Bar",
-			"filters_json": json.dumps({"company": company, "fiscal_year": fiscal_year,
+			"filters_json": json.dumps({"fiscal_year": fiscal_year,
 			                            "dimension_type": "Branch", "basis": "Net of VAT"}),
+			"dynamic_filters_json": report_dynamic,
 			"y_axis": [{"y_field": "ytd_pct"}],
 		},
 	]
@@ -139,14 +148,15 @@ def ensure_charts():
 		y_axis = spec.pop("y_axis", None)
 		name = spec.pop("name")
 		if frappe.db.exists("Dashboard Chart", name):
-			# only the filters are refreshed — the fiscal year moves on, the styling should not
+			# only the filters are refreshed — the fiscal year moves on, the styling should not.
+			# The currency goes: one chart serves every company, so no single symbol is right.
 			frappe.db.set_value("Dashboard Chart", name,
-			                    {"filters_json": spec["filters_json"]}, update_modified=False)
+			                    {"filters_json": spec["filters_json"],
+			                     "dynamic_filters_json": spec["dynamic_filters_json"],
+			                     "currency": None}, update_modified=False)
 			continue
 		doc = frappe.get_doc({
 			"doctype": "Dashboard Chart", "name": name, "module": MODULE, "is_public": 1,
-			"currency": frappe.get_cached_value("Company", company, "default_currency")
-			if company else None,
 			"show_values_over_chart": 1, **spec,
 		})
 		for row in y_axis or []:

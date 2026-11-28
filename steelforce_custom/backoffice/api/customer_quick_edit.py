@@ -271,7 +271,12 @@ def _save_address(customer: str, address_line1: str, city: str) -> None:
 		address = frappe.new_doc("Address")
 		address.address_title = frappe.db.get_value("Customer", customer, "customer_name") or customer
 		address.address_type = "Billing"
-		address.country = "Bahrain"
+		# the customer's own company's country (was always "Bahrain")
+		from steelforce_custom.backoffice.company import company_country
+
+		# this site's Customer has no custom_company (sf_trading's one-company customer): the user's company then
+		own = frappe.db.get_value("Customer", customer, "custom_company") if frappe.get_meta("Customer").has_field("custom_company") else None
+		address.country = company_country(own)
 		address.append("links", {"link_doctype": "Customer", "link_name": customer})
 
 	if address_line1:

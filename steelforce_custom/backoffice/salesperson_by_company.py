@@ -8,7 +8,11 @@ table (doctype "Sales Team"), and every one of them shares the same "Sales Perso
 so the restriction is enforced once here and wired onto all three from
 public/js/salesperson_by_company.js via hooks.py doctype_js.
 
-**An empty `custom_companies` table means unrestricted, not "restricted to nothing".** Every
+**Since 2026-11-26 (a second company, Oman): with no `custom_companies` rows, a Salesperson linked to an
+Employee belongs to that Employee's company** -- company_scope.py applies the same rule at save, on the
+header Sales Person (custom_sales_person) as on the Sales Team rows.
+
+**An empty `custom_companies` table (and no Employee) means unrestricted, not "restricted to nothing".** Every
 Salesperson already on a site predates this field, so if "no rows" meant "not valid for any
 company" the very first save after this ships would empty the picker for the entire sales team on
 every invoice. Unrestricted is also the sane default going forward: most Salespersons at a
@@ -70,9 +74,11 @@ def get_salesperson_query(doctype, txt, searchfield, start, page_len, filters):
 		from `tabSales Person` sp
 		left join `tabSalesperson Company` sc
 		  on sc.parent = sp.name and sc.parenttype = 'Sales Person'
+		left join `tabEmployee` emp on emp.name = sp.employee
 		where sp.name like %(txt)s
 		group by sp.name
-		having count(sc.name) = 0 or sum(sc.company = %(company)s) > 0
+		having sum(sc.company = %(company)s) > 0
+		    or (count(sc.name) = 0 and (max(emp.company) is null or max(emp.company) = %(company)s))
 		order by sp.name
 		limit %(start)s, %(page_len)s
 		""",

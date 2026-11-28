@@ -33,6 +33,10 @@ window.SF_DOCUMENT_EXEMPT_SUPPLIER_GROUPS = ["other supplier", "govt", "w/o vat"
 window.SF_COMPLETENESS_EXEMPT_SUPPLIER_GROUPS = ["govt", "w/o vat"];
 window.SF_NOT_COMPLETENESS_EXEMPT =
 	"!(window.SF_COMPLETENESS_EXEMPT_SUPPLIER_GROUPS || []).includes(String(doc.supplier_group || '').trim().toLowerCase())";
+// Supplier Groups whose suppliers hold no CR Number even with a Tax ID: mirror of party_documents.CR_EXEMPT_SUPPLIER_GROUPS
+window.SF_CR_EXEMPT_SUPPLIER_GROUPS = ["other supplier"];
+window.SF_CR_REQUIRED =
+	"doc.tax_id && !(window.SF_CR_EXEMPT_SUPPLIER_GROUPS || []).includes(String(doc.supplier_group || '').trim().toLowerCase())";
 
 window.sf_vat_document_sync = function (d, cfg, source) {
 	const VAT_TYPE = "VAT Certificate";
@@ -176,8 +180,8 @@ window.sf_customer_group_for_type = function (dialog, group_field, type) {
 			if (is_supplier) {
 				mark("payment_terms", "mandatory_depends_on", "eval:" + SF_NOT_COMPLETENESS_EXEMPT);
 				mark("tax_id", "mandatory_depends_on", "eval:doc.supplier_type=='Company' && " + SF_NOT_COMPLETENESS_EXEMPT);
-				// CR: a supplier with a Tax ID (party_documents.needs_cr)
-				mark("custom_commercial_registration_number", "mandatory_depends_on", "eval:doc.tax_id");
+				// CR: a supplier with a Tax ID (party_documents.needs_cr), except in the Other Supplier group
+				mark("custom_commercial_registration_number", "mandatory_depends_on", "eval:" + SF_CR_REQUIRED);
 				mark("country", "mandatory_depends_on", "eval:doc.supplier_type=='Company'");
 			} else {
 				// Payment Terms follow credit status (party_documents.is_governed), which the quick entry

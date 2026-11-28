@@ -154,7 +154,10 @@ def branch_price_list_query(doctype, txt, searchfield, start, page_len, filters)
 	kind = filters.get("kind") or "selling"
 	allowed = allowed_price_lists(filters.get("branch"), kind)
 
-	conditions = {"enabled": 1, kind: 1}
+	# kind "any": a master's default list (Item Defaults) may be a selling or a buying one
+	conditions = {"enabled": 1}
+	if kind in PRICE_LIST_FIELD:
+		conditions[kind] = 1
 	if allowed:
 		conditions["name"] = ["in", allowed]
 	if txt:
@@ -165,10 +168,18 @@ def branch_price_list_query(doctype, txt, searchfield, start, page_len, filters)
 		filters=conditions,
 		fields=["name", "currency"],
 		order_by="name asc",
-		limit_start=start,
-		limit_page_length=page_len,
 	)
-	return [[row.name, row.currency] for row in rows]
+	# and only the document company's lists (company_scope.py): another company's branch list, or a
+	# list in another currency, is not offered -- a BHD list priced an Oman invoice 1:1 on UAT
+	company = filters.get("company")
+	if company:
+		from steelforce_custom.backoffice.company_scope import allowed as company_allows
+
+		currencies = {frappe.get_cached_value("Company", company, "default_currency"), filters.get("currency")}
+		currencies.discard(None)
+		rows = [row for row in rows if company_allows("Price List", row.name, company, currencies)]
+	start, page_len = cint(start), cint(page_len) or 20
+	return [[row.name, row.currency] for row in rows[start:start + page_len]]
 
 
 # ─── Applying it to a document ────────────────────────────────────────────────
@@ -228,15 +239,57 @@ def apply_branch_price_list(doc, method=None):
 	# Not replaceable: a list from this branch's own set, which somebody picked on purpose.
 	if current in allowed_price_lists(branch, kind):
 		return
-	if not (current in _default_price_lists(doc, kind) or current in branch_managed_lists(kind)):
+	if not (current in _default_price_lists(doc, kind) or current in branch_managed_lists(kind)
+			or _other_companys_list(doc, current)):
 		return
 
 	doc.set(fieldname, wanted)
 	# the currency and conversion rate belong to the list, so let the controller re-read them
 	doc.set("price_list_currency", None)
 	doc.set("plc_conversion_rate", None)
+	# a row that named the document's old list (row_price_list.js copies it onto every new row)
+	# follows it; a row that picked another list on purpose keeps its own
+	if current:
+		for row in doc.get("items") or []:
+			if row.get("custom_price_list") == current:
+				row.custom_price_list = wanted
 
 	_fill_gaps_from(doc, fallback=current, branch_list=wanted)
+
+
+#: the selling documents whose item rows carry their own Price List (custom_price_list)
+ROW_PRICE_LIST_DOCTYPES = ("Quotation", "Sales Order", "Sales Invoice")
+
+
+def fill_row_price_lists(doc, method=None):
+	"""before_validate (after apply_branch_price_list): a row with no Price List of its own gets the
+	document's, so every row says which list priced it.
+
+	The form copies the header list onto a row only from `items_add`, which fires for "Add Row" but not
+	for the first row a new document opens with, nor for rows added by code (item search, barcode, API,
+	vansale) -- so row 1 was almost always blank (UAT 2026-11-26: 64 of 66 blank rows were row 1), and
+	documents mapped from it carried the blank on. A blank row was always priced from the header list, so
+	filling it changes no rate."""
+	header = doc.get("selling_price_list")
+	if not header or doc.doctype not in ROW_PRICE_LIST_DOCTYPES:
+		return
+	for row in doc.get("items") or []:
+		if row.meta.has_field("custom_price_list") and not row.get("custom_price_list"):
+			row.custom_price_list = header
+
+
+def _other_companys_list(doc, price_list) -> bool:
+	"""A list that belongs to another company (company_scope.py) is never a deliberate choice on
+	this company's document, so the branch's own list may replace it (Oman drafts carried the BHD
+	Standard Selling-Bahrain, 2026-11-26)."""
+	company = doc.get("company")
+	if not (company and price_list):
+		return False
+	from steelforce_custom.backoffice.company_scope import allowed
+
+	currencies = {frappe.get_cached_value("Company", company, "default_currency"), doc.get("currency")}
+	currencies.discard(None)
+	return not allowed("Price List", price_list, company, currencies)
 
 
 def validate_price_list_allowed(doc, method=None):
@@ -274,6 +327,10 @@ def _fill_gaps_from(doc, fallback: str, branch_list: str):
 	finds no Item Price, rather than zeroing it.
 	"""
 	if not fallback or fallback == branch_list:
+		return
+	# a list in another currency (another company's list, 2026-11-26) has no rate this document can use
+	currencies = frappe.get_all("Price List", filters={"name": ["in", [fallback, branch_list]]}, pluck="currency")
+	if len(set(currencies)) > 1:
 		return
 
 	rows = [row for row in (doc.get("items") or []) if row.get("item_code")]

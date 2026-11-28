@@ -16,7 +16,7 @@ frappe.provide("steelforce_custom.backoffice");
 	// a Promise of the context, or of null when there is no customer; the same Promise while it is fresh
 	steelforce_custom.backoffice.customer_context = function (customer, company) {
 		if (!customer) return Promise.resolve(null);
-		company = company || frappe.defaults.get_default("company") || "";
+		company = company || steelforce_custom.backoffice.user_company() || "";
 		const key = customer + "::" + company;
 		const hit = cache[key];
 		if (hit && Date.now() - hit.at < KEEP_MS) return hit.promise;

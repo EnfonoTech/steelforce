@@ -245,8 +245,9 @@ def build(party_type, masters, invoice_doctype, party_field) -> list:
 		if party_type == "Customer" and cstr(m.tax_id).strip() and not cstr(m.cr).strip():
 			# a VAT-registered customer carries its CR (party_completeness); an individual has none
 			missing.append("CR Number")
-		if party_type == "Supplier" and cstr(m.tax_id).strip() not in ("", "0") and not cstr(m.cr).strip():
-			# a supplier with a Tax ID carries its CR (party_documents.needs_cr)
+		if (party_type == "Supplier" and cstr(m.tax_id).strip() not in ("", "0") and not cstr(m.cr).strip()
+				and not pd.cr_exempt_group(m.get("supplier_group"))):
+			# a supplier with a Tax ID carries its CR (party_documents.needs_cr), except in the Other Supplier group
 			missing.append("CR Number")
 		if d.expired:
 			missing.append("Expired Document")

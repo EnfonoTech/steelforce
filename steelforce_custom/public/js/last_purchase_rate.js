@@ -72,7 +72,7 @@ steelforce_custom.backoffice.get_default_item_for_last_purchase_rate = function 
 };
 
 steelforce_custom.backoffice.open_last_purchase_rate_dialog = function (frm, default_item_code) {
-	const company = frm.doc.company || frappe.defaults.get_default("company");
+	const company = frm.doc.company || steelforce_custom.backoffice.user_company();
 	const cost_center = frm.doc.cost_center || null;
 
 	const d = new frappe.ui.Dialog({

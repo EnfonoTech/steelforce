@@ -52,6 +52,10 @@ included (2026-11-17: the same rule as a customer's -- a VAT number on file asks
 The form, the quick entry, the Create Supplier and Quick Edit dialogs ask for it; Send for Approval and
 a change request read it from `missing_details`.
 
+A supplier in the **Other Supplier** Supplier Group is not asked for a CR Number even with a Tax ID (client,
+2026-11-22: those suppliers have none): `cr_exempt`. Only that group; Govt and W/O VAT still carry a CR when a Tax ID
+is on file. The Supplier CR field's mandatory mark (fixtures/custom_field.json) and the dialogs (public/js) name the same group.
+
 A row's type rules (applies to, needs a date of birth, disabled) and its date rules are checked on
 rows that are new or whose type or dates changed -- an old row is never re-judged by a type flag
 someone set later. A row whose expiry carries a Financial Implication blocks invoicing (and paying a
@@ -440,9 +444,24 @@ def ensure_vat_row(doc):
 CR_FIELD = "custom_commercial_registration_number"
 
 
+#: Supplier Groups whose suppliers are not asked for a CR Number even with a Tax ID. Mirrored in public/js/party_quick_entry.js,
+#: public/js/create_supplier.js and the Supplier CR field's mandatory_depends_on (fixtures/custom_field.json).
+CR_EXEMPT_SUPPLIER_GROUPS = ("Other Supplier",)
+
+
+def cr_exempt_group(group) -> bool:
+	"""No CR Number is asked of a supplier in this Supplier Group."""
+	return _group_in(group, CR_EXEMPT_SUPPLIER_GROUPS)
+
+
+def cr_exempt(doc) -> bool:
+	return doc.doctype == "Supplier" and cr_exempt_group(doc.get("supplier_group"))
+
+
 def needs_cr(doc) -> bool:
-	"""A supplier with a Tax ID carries its Commercial Registration Number (as a customer with a VAT number does)."""
-	return doc.doctype == "Supplier" and bool(vat_number(doc))
+	"""A supplier with a Tax ID carries its Commercial Registration Number (as a customer with a VAT number does), unless its
+	Supplier Group is one that holds none (`CR_EXEMPT_SUPPLIER_GROUPS`)."""
+	return doc.doctype == "Supplier" and bool(vat_number(doc)) and not cr_exempt(doc)
 
 
 def missing_cr(doc) -> bool:
