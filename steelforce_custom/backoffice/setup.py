@@ -82,6 +82,31 @@ def after_migrate():
 	payment_unreconciliation.ensure_workspace_links()
 
 
+def run_after_migrate():
+	"""after_migrate: every step in hooks.py `sfc_after_migrate_steps`, each on its own.
+
+	A step that fails is rolled back and tried once more after the cache is cleared: on a first deploy a custom field
+	can meet a column created moments earlier in the same migrate ("Duplicate column name"), and the second try finds
+	it in place. A step that still fails is logged and reported once all the others have run, so one bad step no
+	longer leaves workspaces, seeds and reports undone; the migrate still ends with the error."""
+	failed = []
+	for step in frappe.get_hooks("sfc_after_migrate_steps", app_name="steelforce_custom"):
+		for attempt in (1, 2):
+			try:
+				frappe.get_attr(step)()
+				frappe.db.commit()
+				break
+			except Exception:
+				frappe.db.rollback()
+				frappe.clear_cache()
+				if attempt == 2:
+					failed.append(step)
+					frappe.log_error(title="steelforce_custom setup step failed: " + step, message=frappe.get_traceback())
+					print("steelforce_custom: setup step failed:", step, "-", frappe.get_traceback().strip().splitlines()[-1])
+	if failed:
+		raise Exception("steelforce_custom: {0} setup step(s) failed (see Error Log): {1}".format(len(failed), ", ".join(failed)))
+
+
 def finish():
 	sidebar_last()
 	ensure_approval_shortcut()

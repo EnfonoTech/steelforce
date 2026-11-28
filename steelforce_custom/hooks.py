@@ -831,7 +831,10 @@ scheduler_events = {
 
 jinja = {"methods": [_BO + ".item_label.label_context", _BO + ".comparison_statement.comparison_statement"]}
 
-after_migrate = [
+# This app's setup steps, run one by one by setup.run_after_migrate (the only after_migrate hook): a step that fails
+# is tried once more and then reported, but never stops the steps after it -- on a first deploy one failing custom
+# field used to abort the migrate and leave every later step (workspaces, seeds, reports) undone.
+sfc_after_migrate_steps = [
 	_BO + ".setup.after_migrate",
 	_BO + ".site_switches.stock_reco_fields",  # one Stock Reconciliation account (switch, off)
 	_BO + ".inter_branch.ensure_branch_accounting_dimension",  # Branch accounting dimension
@@ -870,3 +873,5 @@ after_migrate = [
 	_BO + ".site_switches.alt_cc_after_migrate",  # alternative cost centres (switch, off)
 	_BO + ".setup.finish",
 ]
+
+after_migrate = [_BO + ".setup.run_after_migrate"]
