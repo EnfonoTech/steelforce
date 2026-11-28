@@ -58,6 +58,40 @@ class TestOptionalFeatures(FrappeTestCase):
 				site_switches.selling_price_check(sale)
 			check.assert_called_once()
 
+	def test_overdue_alerts_follow_the_switch(self):
+		from steelforce_custom.backoffice.api import overdue_notifications
+
+		for on in (False, True):
+			with patch.object(site_switches, "_on", return_value=on), patch.object(overdue_notifications, "notify_overdue_invoices") as notify:
+				site_switches.overdue_alerts()
+			self.assertEqual(notify.called, on)
+		self.assertNotIn(
+			"steelforce_custom.backoffice.api.overdue_notifications.notify_overdue_invoices", frappe.get_hooks("scheduler_events").get("daily", [])
+		)
+
+	def test_stock_reconciliation_account_follows_the_switch(self):
+		from erpnext.stock.doctype.stock_reconciliation import stock_reconciliation as core
+
+		from steelforce_custom.backoffice import stock_reconciliation_account as sra
+
+		reco = frappe._dict(doctype="Stock Reconciliation", purpose="Stock Reconciliation", company="X", expense_account="")
+		for on in (False, True):
+			with patch.object(site_switches, "_on", return_value=on), patch.object(sra, "set_difference_account") as fill, patch.object(
+				sra, "validate_difference_account"
+			) as check, patch.object(sra, "get_difference_account", return_value="Own") as own, patch.object(
+				core, "get_difference_account", return_value="Core"
+			):
+				site_switches.stock_reco_set_account(reco)
+				site_switches.stock_reco_validate(reco)
+				answer = site_switches.stock_reco_difference_account("Stock Reconciliation", "X")
+			self.assertEqual((fill.called, check.called, own.called), (on, on, on))
+			self.assertEqual(answer, "Own" if on else "Core")
+
+	def test_return_quantities_follow_the_switch(self):
+		self.assertEqual(site_switches.DESK_SWITCHES["negate_return_quantities"], "negate_return_quantities")
+		source = open(frappe.get_app_path("steelforce_custom", "public", "js", "return_qty_autofix.js")).read()
+		self.assertEqual(source.count("switched_on()"), 3)
+
 	def test_the_desk_warning_follows_the_switch(self):
 		self.assertEqual(site_switches.DESK_SWITCHES["selling_price_check"], site_switches.PRICE_SWITCH)
 		self.assertIn('sfc_on("selling_price_check")', open(frappe.get_app_path("steelforce_custom", "public", "js", "selling_price_realtime.js")).read())

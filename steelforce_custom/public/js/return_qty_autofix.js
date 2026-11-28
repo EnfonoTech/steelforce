@@ -10,8 +10,13 @@
 		{ doctype: "Purchase Receipt", child: "Purchase Receipt Item" },
 	];
 
+	// Back Office Settings > Optional Features > "Return Forms Turn Typed Quantities Negative" (off until ticked)
+	function switched_on() {
+		return !!(window.sfc_on && sfc_on("negate_return_quantities"));
+	}
+
 	function negate_if_positive(frm, cdt, cdn) {
-		if (!frm.doc.is_return) return;
+		if (!switched_on() || !frm.doc.is_return) return;
 		var row = locals[cdt][cdn];
 		if (flt(row.qty) > 0) {
 			frappe.model.set_value(cdt, cdn, "qty", -Math.abs(flt(row.qty)));
@@ -19,7 +24,7 @@
 	}
 
 	function negate_all_items(frm) {
-		if (!frm.doc.is_return) return;
+		if (!switched_on() || !frm.doc.is_return) return;
 		(frm.doc.items || []).forEach(function (item) {
 			if (flt(item.qty) > 0) {
 				frappe.model.set_value(

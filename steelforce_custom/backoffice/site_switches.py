@@ -322,9 +322,81 @@ def inter_company_pi_before_validate(doc, method=None):
 		inter_company.purchase_invoice_before_validate(doc, method)
 
 
+# ─── overdue alerts, one Stock Reconciliation account, negative return quantities (all off) ───────────────────────
+# The daily overdue alert chimes and pops up on every desk page of each Accounts / Sales / Purchase Manager -- this site's
+# till logins hold those roles -- and on this site it would report about 17,000 sales invoices every day.
+OVERDUE_SWITCH = "overdue_invoice_alerts"
+STOCK_RECO_SWITCH = "fixed_stock_reconciliation_account"
+RETURN_QTY_SWITCH = "negate_return_quantities"
+
+
+def overdue_alerts():
+	"""Daily: sf_trading's overdue invoice alert, while its switch is ticked."""
+	if _on(OVERDUE_SWITCH):
+		from steelforce_custom.backoffice.api import overdue_notifications
+
+		overdue_notifications.notify_overdue_invoices()
+
+
+def stock_reco_fields():
+	"""after_migrate: the Company's Stock Reconciliation Difference Account, shown while its switch is ticked."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	from steelforce_custom.backoffice import stock_reconciliation_account as sra
+
+	create_custom_fields(
+		{
+			"Company": [
+				{
+					"fieldname": sra.ACCOUNT_FIELD,
+					"label": "Stock Reconciliation Difference Account",
+					"fieldtype": "Link",
+					"options": "Account",
+					"insert_after": "default_expense_account",
+					"depends_on": "eval:window.sfc_on && sfc_on('%s')" % STOCK_RECO_SWITCH,
+					"ignore_user_permissions": 1,
+					"no_copy": 1,
+				}
+			]
+		},
+		update=True,
+	)
+
+
+def stock_reco_set_account(doc, method=None):
+	"""Stock Reconciliation before_validate: a blank Difference Account takes the Company's own."""
+	if _on(STOCK_RECO_SWITCH):
+		from steelforce_custom.backoffice import stock_reconciliation_account as sra
+
+		sra.set_difference_account(doc, method)
+
+
+def stock_reco_validate(doc, method=None):
+	"""Stock Reconciliation validate: only the Company's own Difference Account."""
+	if _on(STOCK_RECO_SWITCH):
+		from steelforce_custom.backoffice import stock_reconciliation_account as sra
+
+		sra.validate_difference_account(doc, method)
+
+
+@frappe.whitelist()
+def stock_reco_difference_account(purpose, company):
+	"""Override of ERPNext's get_difference_account (what the form fills): the Company's own account while the switch
+	is ticked, ERPNext's answer otherwise."""
+	from erpnext.stock.doctype.stock_reconciliation.stock_reconciliation import get_difference_account
+
+	if _on(STOCK_RECO_SWITCH):
+		from steelforce_custom.backoffice import stock_reconciliation_account as sra
+
+		return sra.get_difference_account(purpose, company)
+	return get_difference_account(purpose, company)
+
+
 # ─── the desk's view of the switches ─────────────────────────────────────────────────────────────────────────────
 DESK_SWITCHES = {
 	"selling_price_check": PRICE_SWITCH,
+	STOCK_RECO_SWITCH: STOCK_RECO_SWITCH,
+	RETURN_QTY_SWITCH: RETURN_QTY_SWITCH,
 	"customer_rules": CUSTOMER_SWITCH,
 	"supplier_rules": SUPPLIER_SWITCH,
 	"clear_stock_entry_warehouses": "clear_stock_entry_warehouses",

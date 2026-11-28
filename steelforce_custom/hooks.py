@@ -277,6 +277,7 @@ app_include_js = [
 	"/assets/steelforce_custom/js/mis_profit_loss.js",
 	"/assets/steelforce_custom/js/financial_statements_search_links.js",
 	"/assets/steelforce_custom/js/announcements.js",
+	"/assets/steelforce_custom/js/return_qty_autofix.js",  # return forms turn typed quantities negative (switch, off)
 ]
 
 doctype_js = {
@@ -371,6 +372,8 @@ doctype_js = {
 		"public/js/party_gate_alert.js",
 	],
 	"Period Closing Voucher": "public/js/period_closing_voucher.js",
+	"Company": "public/js/company_stock_reco_account.js",  # one Stock Reconciliation account (switch, off)
+	"Price List": "public/js/price_list.js",  # Price List: Items Without Price
 	"Journal Entry": [
 		"public/js/journal_entry_cost_center.js",
 		"public/js/journal_entry_valuation_reference.js",
@@ -659,9 +662,16 @@ doc_events = {
 		"before_insert": _BO + ".title_case.title_case_master",  # Title Case for other masters
 	},
 	"Company": {
-		"validate": _BO + ".title_case.title_case_master",  # Title Case for other masters
+		"validate": [
+			_BO + ".title_case.title_case_master",  # Title Case for other masters
+			_BO + ".stock_reconciliation_account.validate_company_account",  # one Stock Reconciliation account (switch, off)
+		],
 		"before_insert": _BO + ".title_case.title_case_master",  # Title Case for other masters
 		"before_rename": _BO + ".title_case.title_case_master_rename",  # Title Case for other masters
+	},
+	"Stock Reconciliation": {
+		"before_validate": _BO + ".site_switches.stock_reco_set_account",  # one Stock Reconciliation account (switch, off)
+		"validate": _BO + ".site_switches.stock_reco_validate",  # one Stock Reconciliation account (switch, off)
 	},
 	"Material Request": {
 		"validate": _BO + ".auto_reorder.warn_over_max_request",  # auto reorder (min/max)
@@ -774,6 +784,7 @@ override_whitelisted_methods = {
 	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice": _BO + ".api.purchase_order_invoice.make_purchase_invoice",  # Update Stock locked on purchase invoices
 	"frappe.desk.query_report.get_data_for_custom_field": _BO + ".api.query_report_columns.get_data_for_custom_field",  # Add Column on big reports
 	"frappe.desk.query_report.get_script": _BO + ".api.report_script.get_script",  # report script extensions
+	"erpnext.stock.doctype.stock_reconciliation.stock_reconciliation.get_difference_account": _BO + ".site_switches.stock_reco_difference_account",  # one Stock Reconciliation account (switch, off)
 }
 
 scheduler_events = {
@@ -781,7 +792,7 @@ scheduler_events = {
 		"0 8 * * *": [_BO + ".cash_deposit.morning_run"],
 	},
 	"daily": [
-		_BO + ".api.overdue_notifications.notify_overdue_invoices",  # overdue invoice alerts
+		_BO + ".site_switches.overdue_alerts",  # daily overdue invoice alerts (switch, off)
 		_BO + ".document_expiry.check_expiring_documents",  # supporting document expiry reminders
 		_BO + ".ticket.close_resolved_tickets",  # support tickets
 		_BO + ".motivation.prune_seen",  # Updates Hub: daily motivation line
@@ -796,6 +807,7 @@ jinja = {"methods": [_BO + ".item_label.label_context", _BO + ".comparison_state
 
 after_migrate = [
 	_BO + ".setup.after_migrate",
+	_BO + ".site_switches.stock_reco_fields",  # one Stock Reconciliation account (switch, off)
 	_BO + ".inter_branch.ensure_branch_accounting_dimension",  # Branch accounting dimension
 	_BO + ".period_closing.ensure_custom_fields",  # period closing check
 	_BO + ".pdc_transfer.ensure_custom_fields",  # cheques (PDC)

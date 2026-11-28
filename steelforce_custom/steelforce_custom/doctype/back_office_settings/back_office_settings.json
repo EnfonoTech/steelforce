@@ -111,12 +111,16 @@
   "optional_stock_section",
   "clear_stock_entry_warehouses",
   "sf_item_label",
+  "fixed_stock_reconciliation_account",
   "optional_branches_section",
   "je_cost_center_from_branch",
   "employee_transfer_moves_user",
   "optional_companies_section",
   "alternative_cost_centers",
-  "inter_company_invoices"
+  "inter_company_invoices",
+  "optional_alerts_section",
+  "overdue_invoice_alerts",
+  "negate_return_quantities"
  ],
  "fields": [
   {
@@ -778,6 +782,12 @@
    "label": "SF Item Label (Print Label on Items)"
   },
   {
+   "default": "0",
+   "fieldname": "fixed_stock_reconciliation_account",
+   "fieldtype": "Check",
+   "label": "One Difference Account for Stock Reconciliations (Set on the Company)"
+  },
+  {
    "fieldname": "optional_branches_section",
    "fieldtype": "Section Break",
    "label": "Branches"
@@ -810,12 +820,29 @@
    "fieldname": "inter_company_invoices",
    "fieldtype": "Check",
    "label": "Inter-Company Purchase Invoice From a Sales Invoice"
+  },
+  {
+   "fieldname": "optional_alerts_section",
+   "fieldtype": "Section Break",
+   "label": "Alerts and Form Helpers"
+  },
+  {
+   "default": "0",
+   "fieldname": "overdue_invoice_alerts",
+   "fieldtype": "Check",
+   "label": "Daily Overdue Invoice Alerts to Accounts, Sales and Purchase Managers"
+  },
+  {
+   "default": "0",
+   "fieldname": "negate_return_quantities",
+   "fieldtype": "Check",
+   "label": "Return Forms Turn Typed Quantities Negative"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-24 13:20:00.000000",
+ "modified": "2026-11-24 13:40:00.000000",
  "modified_by": "Administrator",
  "module": "Steelforce Custom",
  "name": "Back Office Settings",
