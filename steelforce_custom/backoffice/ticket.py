@@ -34,14 +34,20 @@ removed -- a co-assignee's included -- which would lose who the ticket is with.
 
 import json
 
+import inspect
+
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_settings.notification_settings import (
 	is_email_notifications_enabled,
 	is_notifications_enabled,
 )
-from frappe.desk.form.assign_to import _add as add_assignment
 from frappe.desk.form.assign_to import notify_assignment
+
+try:
+	from frappe.desk.form.assign_to import _add as add_assignment
+except ImportError:  # a frappe v15 from before add() / _add() were split: add() itself is the one to call
+	from frappe.desk.form.assign_to import add as add_assignment
 from frappe.desk.notifications import extract_mentions
 from frappe.share import add_docshare
 from frappe.query_builder.functions import Coalesce
@@ -352,7 +358,15 @@ def _assign(doc, user, quiet=False):
 			}
 		).insert(ignore_permissions=True)
 		return
-	add_assignment({"assign_to": [user], "doctype": DOCTYPE, "name": doc.name, **assignment}, ignore_permissions=True)
+	_assign_unchecked({"assign_to": [user], "doctype": DOCTYPE, "name": doc.name, **assignment})
+
+
+def _assign_unchecked(args):
+	"""Assign without the caller's permission check. Older frappe v15 add() has no ignore_permissions argument (it
+	checked nothing itself), so it is passed only where the function takes it."""
+	if "ignore_permissions" in inspect.signature(add_assignment).parameters:
+		return add_assignment(args, ignore_permissions=True)
+	return add_assignment(args)
 
 
 def _set_assignments(doc, status, user=None):

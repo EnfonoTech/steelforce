@@ -31,7 +31,9 @@ class CustomAsset(Asset):
 	def before_submit(self):
 		"""A fixed asset is submitted only once it says when it depreciates: now, or On Hold for later
 		(asset_depreciation_hold.require_depreciation_choice). A tracking Asset never depreciates."""
-		super().before_submit()
+		# ERPNext's own Asset.before_submit came in a later v15 release; an older one has none to run
+		if hasattr(super(), "before_submit"):
+			super().before_submit()
 		if not self.is_tracking_asset():
 			require_depreciation_choice(self)
 
