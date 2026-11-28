@@ -19,10 +19,14 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from erpnext.stock.doctype.landed_cost_voucher.landed_cost_voucher import (
-	IncorrectCompanyValidationError,
-	LandedCostVoucher,
-)
+from erpnext.stock.doctype.landed_cost_voucher.landed_cost_voucher import LandedCostVoucher
+
+try:
+	from erpnext.stock.doctype.landed_cost_voucher.landed_cost_voucher import IncorrectCompanyValidationError
+except ImportError:  # an ERPNext v15 from before it was added
+
+	class IncorrectCompanyValidationError(frappe.ValidationError):
+		pass
 
 INVOICE = "Purchase Invoice"
 
