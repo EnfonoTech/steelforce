@@ -203,7 +203,8 @@ class TestTheButton(FrappeTestCase):
 		import importlib
 
 		hooks = importlib.import_module("steelforce_custom.hooks")
-		self.assertIn("steelforce_custom.backoffice.setup.after_migrate", hooks.after_migrate)
+		self.assertIn("steelforce_custom.backoffice.setup.after_migrate", hooks.sfc_after_migrate_steps)
+		self.assertEqual(hooks.after_migrate, ["steelforce_custom.backoffice.setup.run_after_migrate"])
 		self.assertIn("payment_entry_journal.ensure_custom_fields()", read("backoffice", "setup.py"))
 		self.assertIn("public/js/payment_entry_journal.js", hooks.doctype_js["Payment Entry"])
 		self.assertTrue(os.path.exists(os.path.join(ROOT, "public", "js", "payment_entry_journal.js")))

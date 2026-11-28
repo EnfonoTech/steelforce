@@ -6,9 +6,17 @@ time they open, so a backdated entry shows its new cost on the next open with no
 
 THE METHOD
 ----------
-This site values every item at Moving Average (Stock Settings, and no item overrides it with FIFO;
-there are no batch, serial or bundle movements), so this replays Moving Average: the outgoing rate of
-a movement is the warehouse's balance value / balance qty just before it.
+The replay follows the valuation the ledger itself used, per line:
+
+  * Moving Average items (sf_trading's site): the outgoing rate is the warehouse balance value / qty just
+    before the movement, so the cost is taken pro rata from every document in the bin (below).
+  * FIFO items without batches (this site's default): the oldest stock goes first. The bin is held as a
+    queue of layers, one per document that brought stock in, oldest first; a movement takes from the
+    front of it (`_queue_before`, `_apply_queue`). LIFO takes from the back.
+  * Batch items (a Serial and Batch Bundle on the line, batch-wise valuation): ERPNext values each batch
+    on its own -- the batch's moving average in that warehouse (erpnext BatchNoValuation). Each batch is
+    replayed from its Serial and Batch Entries, pro rata within the batch, and the line takes from each of
+    its batches what the bundle says it took (`_batch_snapshots`).
 
 Moving Average blends everything in the warehouse into one rate, so "which documents is this cost
 made of" can only be answered pro rata. The warehouse balance just before a movement is held as
@@ -65,7 +73,7 @@ def sle_fields(alias: str = "") -> str:
 		f"{a}name, {a}item_code, {a}warehouse, {a}voucher_type, {a}voucher_no, {a}voucher_detail_no, "
 		f"{a}posting_date, coalesce({a}posting_datetime, timestamp({a}posting_date, {a}posting_time)) as posted, "
 		f"{a}creation, {a}actual_qty, {a}qty_after_transaction, {a}stock_value, {a}stock_value_difference, "
-		f"{a}valuation_rate, {a}company"
+		f"{a}valuation_rate, {a}company, {a}serial_and_batch_bundle"
 	)
 
 
@@ -295,35 +303,321 @@ def _snapshot(buckets: dict) -> list:
 	return [frappe._dict(b, rate=b.value / b.qty) for b in buckets.values() if b.qty > EPSILON]
 
 
-def sources_before_many(entries) -> dict:
-	"""{entry name: the documents the balance just before it is made of, as buckets (qty, value, rate)}.
+QUEUE_METHODS = ("FIFO", "LIFO")
+BATCH = "Batch"
+#: the share of a line that emptied its bin the bin's carried rounding may be (above it: DIFFERS)
+BIN_ROUNDING_SHARE = 0.02
+#: ledger rows read per page while walking back from a FIFO line to the receipts its bin still holds
+BACK_PAGE = 500
 
-	The ledger of one item in one warehouse is read once, from the latest reset before its earliest
-	entry here to its latest, and every entry of it is answered from that single pass."""
-	groups = defaultdict(list)
+
+class Balance(list):
+	"""What a bin held just before a line: its source rows (qty, value, rate) plus how they are taken.
+
+	`method` says how `split` takes from it -- pro rata (Moving Average), from the front (FIFO) or the back
+	(LIFO) of the queue, or per batch (BATCH: `by_batch` holds each batch's buckets, `out_batches` what the
+	line took from each). `held` is what the replay says the bin held."""
+
+	def __init__(self, rows=(), method="Moving Average", by_batch=None, out_batches=None):
+		super().__init__(rows)
+		self.method = method
+		self.by_batch = by_batch or {}
+		self.out_batches = out_batches or {}
+		self.held = sum(flt(r.qty) for r in self)
+
+
+def _kind(e, methods: dict) -> str:
+	if e.get("serial_and_batch_bundle"):
+		return BATCH
+	return methods.setdefault(e.item_code, valuation_method(e.item_code))
+
+
+def sources_before_many(entries) -> dict:
+	"""{entry name: the documents the balance just before it is made of, as a `Balance`}.
+
+	The ledger of one item in one warehouse is read once for all its entries here, the way its valuation
+	works: Moving Average from the latest reset, FIFO back from the first line to the receipts it still
+	held, a batch from its own Serial and Batch Entries."""
+	groups, methods = defaultdict(list), {}
 	for e in entries:
-		groups[(e.item_code, e.warehouse)].append(e)
+		groups[(e.item_code, e.warehouse, _kind(e, methods))].append(e)
 
 	snapshots = {}
-	for (item_code, warehouse), targets in groups.items():
+	for (item_code, warehouse, kind), targets in groups.items():
 		targets.sort(key=lambda e: (e.posted, e.creation))
-		wanted = {e.name for e in targets}
+		if kind == BATCH:
+			snapshots.update(_batch_snapshots(item_code, warehouse, targets))
+		elif kind == "FIFO":
+			snapshots.update(_queue_snapshots(item_code, warehouse, targets))
+		elif kind == "LIFO":
+			snapshots.update(_queue_snapshots(item_code, warehouse, targets, lifo=True))
+		else:
+			snapshots.update(_average_snapshots(item_code, warehouse, targets))
+	return {e.name: snapshots.get(e.name, Balance()) for e in entries}
+
+
+def _average_snapshots(item_code, warehouse, targets) -> dict:
+	"""Moving Average: the buckets before each target, replayed from the latest reset."""
+	wanted = {e.name for e in targets}
+	window = _read_window(item_code, warehouse, _start_of_replay(targets[0]), targets[-1])
+	buckets, out = {}, {}
+	for row in window:
+		if row.name in wanted:
+			out[row.name] = Balance(_snapshot(buckets))
+		_apply(buckets, row)
+	return out
+
+
+# ---- FIFO / LIFO --------------------------------------------------------------------------------------
+def _layer(e, qty, value):
+	return frappe._dict(_bucket(e, qty, value), rate=(flt(value) / flt(qty)) if flt(qty) else 0)
+
+
+def _queue_before(entry) -> list:
+	"""The FIFO queue just before `entry`, oldest layer first, from the ledger read backwards.
+
+	FIFO always takes the oldest stock, so what a bin still holds is the stock that came in last: walking
+	back from the line, each receipt counts in full until the balance is covered, the oldest of them only
+	in part. A reconciliation (it resets the queue to one layer) or an empty bin ends the walk."""
+	need = balance_before(entry).qty
+	layers = []  # newest first
+	returned = defaultdict(float)  # receipt -> qty a later purchase return gave back
+	cursor, done = entry, need <= EPSILON
+	while not done:
+		rows = frappe.db.sql(
+			f"""select {SLE_FIELDS} from `tabStock Ledger Entry`
+			where item_code = %(item)s and warehouse = %(wh)s and is_cancelled = 0
+			  and ({POSTED} < %(posted)s or ({POSTED} = %(posted)s and creation < %(creation)s))
+			order by posted desc, creation desc limit {BACK_PAGE}""",
+			{"item": entry.item_code, "wh": entry.warehouse, "posted": cursor.posted, "creation": cursor.creation},
+			as_dict=True,
+		)
+		for e in rows:
+			qty_after, qty = flt(e.qty_after_transaction), flt(e.actual_qty)
+			if e.voucher_type == RECONCILIATION:
+				take = min(need, qty_after)
+				if take > EPSILON:
+					layers.append(_layer(e, take, take * flt(e.valuation_rate)))
+				done = True
+				break
+			if qty_after <= EPSILON:
+				done = True  # the bin was empty here: nothing older is stock any more
+				break
+			if qty < 0:
+				source = return_source(e)
+				if source:
+					returned[source] += -qty
+				continue
+			if qty > 0:
+				back = min(returned.pop((e.voucher_type, e.voucher_no), 0.0), qty)
+				if back:
+					qty -= back
+					if qty <= EPSILON:
+						continue
+				if qty_after - flt(e.actual_qty) <= EPSILON:
+					# arrived over an empty (or negative) bin: only what stood above zero is stock, at the
+					# ledger's own balance value; nothing older is left
+					take = min(need, qty_after)
+					layers.append(_layer(e, take, take * flt(e.stock_value) / qty_after))
+					done = True
+					break
+				take = min(need, qty)
+				layers.append(_layer(e, take, take * flt(e.stock_value_difference) / flt(e.actual_qty)))
+				need -= take
+				if need <= QTY_TOLERANCE:
+					done = True
+					break
+		if not rows or len(rows) < BACK_PAGE:
+			done = True
+		else:
+			cursor = rows[-1]
+	return list(reversed(layers))
+
+
+def return_source(e):
+	"""(voucher_type, voucher_no) of the receipt an outgoing purchase return gives back, else None.
+	ERPNext's FIFO takes a return out of the bin at that receipt's rate, not off the front of the queue."""
+	if flt(e.actual_qty) >= 0 or e.voucher_type not in RECEIPT_ITEM_DOCTYPE:
+		return None
+	r = frappe.get_cached_value(e.voucher_type, e.voucher_no, ["is_return", "return_against"], as_dict=True)
+	return (e.voucher_type, r.return_against) if r and cint(r.is_return) and r.return_against else None
+
+
+def _take_layers(layers: list, qty: float, lifo: bool = False, prefer=None) -> list:
+	"""`qty` units out of a queue, oldest layers first (newest first for LIFO) -- a purchase return first
+	from the layers of the receipt it returns (`prefer`): the parts taken. The layers are worn down in place."""
+	parts, left = [], qty
+	order = list(reversed(layers) if lifo else layers)
+	if prefer:
+		order = [x for x in order if (x.voucher_type, x.voucher_no) == prefer] + [
+			x for x in order if (x.voucher_type, x.voucher_no) != prefer
+		]
+	for layer in order:
+		if left <= EPSILON:
+			break
+		take = min(left, layer.qty)
+		if take <= EPSILON:
+			continue
+		parts.append(frappe._dict(voucher_type=layer.voucher_type, voucher_no=layer.voucher_no,
+			posting_date=layer.posting_date, qty=take, rate=layer.rate, value=take * layer.rate))
+		layer.qty -= take
+		layer.value = layer.qty * layer.rate
+		left -= take
+	layers[:] = [layer for layer in layers if layer.qty > EPSILON]
+	return parts
+
+
+def _apply_queue(layers: list, e, lifo: bool = False) -> None:
+	"""Move a FIFO / LIFO queue past one ledger entry."""
+	qty_after, qty = flt(e.qty_after_transaction), flt(e.actual_qty)
+	if e.voucher_type == RECONCILIATION:
+		layers[:] = [_layer(e, qty_after, qty_after * flt(e.valuation_rate))] if qty_after > EPSILON else []
+		return
+	if qty_after <= EPSILON:
+		layers.clear()
+		return
+	if qty > 0:
+		if qty_after - qty <= EPSILON:
+			layers[:] = [_layer(e, qty_after, e.stock_value)]
+		else:
+			layers.append(_layer(e, qty, e.stock_value_difference))
+	elif qty < 0:
+		_take_layers(layers, -qty, lifo, return_source(e))
+
+
+def _copy_layers(layers: list) -> list:
+	return [frappe._dict(layer) for layer in layers if layer.qty > EPSILON]
+
+
+def _queue_snapshots(item_code, warehouse, targets, lifo: bool = False) -> dict:
+	"""FIFO / LIFO: the queue before each target. FIFO is seeded by walking back from the first target;
+	LIFO keeps the oldest stock, so it is replayed forward from the latest reset instead."""
+	wanted = {e.name for e in targets}
+	if lifo:
+		layers = []
 		window = _read_window(item_code, warehouse, _start_of_replay(targets[0]), targets[-1])
-		buckets = {}
-		for row in window:
-			if row.name in wanted:
-				snapshots[row.name] = _snapshot(buckets)
-			_apply(buckets, row)
-	return {e.name: snapshots.get(e.name, []) for e in entries}
+	else:
+		layers = _queue_before(targets[0])
+		window = _read_window(item_code, warehouse, targets[0], targets[-1])
+	method = "LIFO" if lifo else "FIFO"
+	out = {}
+	for row in window:
+		if row.name in wanted:
+			out[row.name] = Balance(_copy_layers(layers), method=method)
+		_apply_queue(layers, row, lifo)
+	return out
+
+
+# ---- batches (batch-wise valuation) --------------------------------------------------------------------
+def _bundle_rows(bundles) -> dict:
+	"""{bundle: [(batch_no, qty, stock_value_difference)]} of the given Serial and Batch Bundles."""
+	out = defaultdict(list)
+	for chunk in chunks(sorted({b for b in bundles if b})):
+		for r in frappe.db.sql(
+			"""select parent, batch_no, qty, stock_value_difference from `tabSerial and Batch Entry`
+			where parent in %s and ifnull(batch_no, '') != '' order by idx""",
+			(tuple(chunk),),
+			as_dict=True,
+		):
+			out[r.parent].append((r.batch_no, flt(r.qty), flt(r.stock_value_difference)))
+	return out
+
+
+def _batch_history(item_code, warehouse, batches) -> list:
+	"""Every Serial and Batch Entry of these batches in this warehouse, in the order ERPNext values them."""
+	rows = []
+	for chunk in chunks(sorted(batches)):
+		rows += frappe.db.sql(
+			"""select sbb.name as bundle, sbb.voucher_type, sbb.voucher_no, sbb.posting_date,
+				coalesce(sbb.posting_datetime, timestamp(sbb.posting_date, sbb.posting_time)) as posted,
+				sbb.creation, sbe.batch_no, sbe.qty, sbe.stock_value_difference, sbe.idx
+			from `tabSerial and Batch Bundle` sbb
+			join `tabSerial and Batch Entry` sbe on sbe.parent = sbb.name
+			where sbb.item_code = %s and sbb.warehouse = %s and sbe.batch_no in %s
+			  and sbb.docstatus = 1 and sbb.is_cancelled = 0
+			  and sbb.type_of_transaction in ('Inward', 'Outward') and sbb.voucher_type != 'Pick List'""",
+			(item_code, warehouse, tuple(chunk)),
+			as_dict=True,
+		)
+	rows.sort(key=lambda r: (r.posted, r.creation, r.bundle, r.idx))
+	return rows
+
+
+def _apply_batch_row(buckets: dict, r) -> None:
+	"""One Serial and Batch Entry against its batch's buckets: in adds to its document, out takes pro rata
+	(a batch is valued at its own moving average)."""
+	qty = flt(r.qty)
+	if qty > 0:
+		key = (r.voucher_type, r.voucher_no)
+		bucket = buckets.get(key) or frappe._dict(voucher_type=r.voucher_type, voucher_no=r.voucher_no,
+			posting_date=r.posting_date, qty=0.0, value=0.0, rate=0)
+		bucket.qty += qty
+		bucket.value += flt(r.stock_value_difference)
+		buckets[key] = bucket
+	elif qty < 0:
+		held = sum(b.qty for b in buckets.values())
+		if held <= EPSILON:
+			return
+		keep = max(0.0, 1 + qty / held)
+		for b in buckets.values():
+			b.qty *= keep
+			b.value *= keep
+		if keep <= EPSILON:
+			buckets.clear()
+
+
+def _batch_snapshots(item_code, warehouse, targets) -> dict:
+	"""Batch items: for each target line, its batches' buckets just before its own bundle."""
+	bundle_rows = _bundle_rows(e.serial_and_batch_bundle for e in targets)
+	by_bundle = {e.serial_and_batch_bundle: e for e in targets}
+	batches = {row[0] for e in targets for row in bundle_rows.get(e.serial_and_batch_bundle, [])}
+	out = {}
+	if not batches:
+		return out
+	state = defaultdict(dict)  # batch -> {(voucher_type, voucher_no): bucket}
+	for r in _batch_history(item_code, warehouse, batches):
+		target = by_bundle.get(r.bundle)
+		if target is not None and target.name not in out:
+			taken, bundle_value = defaultdict(float), 0.0
+			for batch, qty, svd in bundle_rows.get(r.bundle, []):
+				if qty < 0:
+					taken[batch] += -qty
+					bundle_value -= svd
+			by_batch = {
+				batch: [frappe._dict(b, rate=b.value / b.qty) for b in state[batch].values() if b.qty > EPSILON]
+				for batch in taken
+			}
+			rows = [dict(b, batch_no=batch) for batch, bs in by_batch.items() for b in bs]
+			out[target.name] = Balance([frappe._dict(x) for x in rows], method=BATCH, by_batch=by_batch,
+				out_batches=dict(taken))
+			out[target.name].bundle_value = bundle_value
+		_apply_batch_row(state[r.batch_no], r)
+	return out
+
+
+def _take_batches(balance: Balance, qty: float, batch_no=None) -> list:
+	"""`qty` units of the line, taken from each of its batches in the share the bundle took them
+	(or from `batch_no` alone), pro rata within a batch."""
+	total = sum(balance.out_batches.values())
+	if total <= EPSILON:
+		return []
+	shares = {batch_no: qty} if batch_no in balance.by_batch else {
+		b: qty * q / total for b, q in balance.out_batches.items()
+	}
+	parts = []
+	for batch, share in shares.items():
+		for p in _pro_rata(balance.by_batch.get(batch) or [], share):
+			p.batch_no = batch
+			parts.append(p)
+	return parts
 
 
 def sources_before(entry) -> list:
-	"""The documents the balance just before this entry is made of, as buckets (qty, value, rate)."""
+	"""The documents the balance just before this entry is made of, as a `Balance`."""
 	return sources_before_many([entry])[entry.name]
 
 
-def split(buckets: list, qty: float) -> list:
-	"""`qty` units taken pro rata from the buckets, each at its own rate."""
+def _pro_rata(buckets: list, qty: float) -> list:
 	held = sum(b.qty for b in buckets)
 	if held <= EPSILON or qty <= EPSILON:
 		return []
@@ -341,6 +635,19 @@ def split(buckets: list, qty: float) -> list:
 			)
 		)
 	return rows
+
+
+def split(buckets: list, qty: float, batch_no=None, prefer=None) -> list:
+	"""`qty` units taken out of a balance the way its valuation takes them: pro rata (Moving Average),
+	oldest layers first (FIFO), newest first (LIFO), or per batch. The balance itself is left as it was."""
+	if qty <= EPSILON:
+		return []
+	method = getattr(buckets, "method", "Moving Average")
+	if method in QUEUE_METHODS:
+		return _take_layers(_copy_layers(buckets), qty, lifo=method == "LIFO", prefer=prefer)
+	if method == BATCH:
+		return _take_batches(buckets, qty, batch_no)
+	return _pro_rata(buckets, qty)
 
 
 #: the decimals the reports show by default -- the company currency's three
@@ -403,19 +710,44 @@ def explain(entry, buckets: list) -> frappe._dict:
 	rounding), NEGATIVE when the line left more than the bin held, DIFFERS when it simply does not agree."""
 	qty = -flt(entry.actual_qty)
 	value = -flt(entry.stock_value_difference)
-	in_bin = max(balance_before(entry).qty, 0)
-	held = sum(b.qty for b in buckets)
+	held = getattr(buckets, "held", None)
+	if held is None:
+		held = sum(b.qty for b in buckets)
+	if getattr(buckets, "method", None) == BATCH:
+		# a batch line draws on its own batches, not on the whole bin
+		in_bin = held
+	else:
+		in_bin = max(balance_before(entry).qty, 0)
 	from_bin = min(qty, in_bin)
 
-	parts = split(buckets, from_bin)
+	parts = split(buckets, from_bin, prefer=return_source(entry))
 	residual = value - sum(p.value for p in parts)
 	short = qty - from_bin
 	# every document, however small its part: the accounts team reads them all
 	rows = parts
+	method = getattr(buckets, "method", None)
+	emptied = abs(flt(entry.qty_after_transaction)) <= QTY_TOLERANCE
 
 	if short > QTY_TOLERANCE:
 		flag = NEGATIVE
 		rows.append(gap_row(short, residual, _("Left more than the bin held (negative stock)")))
+	elif (
+		method in QUEUE_METHODS
+		and emptied
+		and abs(held - in_bin) <= QTY_TOLERANCE
+		and abs(residual) <= max(BIN_ROUNDING_SHARE * abs(value), 1.0)  # a currency unit, or 2% of the line
+	):
+		# the line emptied the bin: ERPNext writes off the whole balance value, which carries every earlier
+		# entry's rounding, so the last line takes that rounding too
+		flag = OK
+		if abs(residual) > tolerance(value):
+			rows.append(gap_row(0, residual, _("Rounding the bin had carried (the line emptied it)")))
+	elif method == BATCH and abs(residual) > tolerance(value) and abs(
+		sum(p.value for p in parts) - flt(getattr(buckets, "bundle_value", 0))
+	) <= tolerance(value):
+		# the replay agrees with the line's own batch bundle; the ledger line does not
+		flag = DIFFERS
+		rows.append(gap_row(0, residual, _("The ledger line differs from its own batch bundle")))
 	elif abs(held - in_bin) > QTY_TOLERANCE or abs(residual) > tolerance(value):
 		flag = DIFFERS
 		if abs(residual) > tolerance(value):
@@ -442,7 +774,9 @@ def source_type(s) -> str:
 	if s.get("gap"):
 		return s.gap
 	if s.voucher_type:
-		return _(source_label(s.voucher_type, s.voucher_no))
+		label = _(source_label(s.voucher_type, s.voucher_no))
+		# a batch item's cost is its batch's own: name the batch the stock came in as
+		return label + ", " + _("batch {0}").format(s.batch_no) if s.get("batch_no") else label
 	if s.get("others"):
 		return _("Other documents ({0})").format(s.others)
 	return ""
@@ -497,7 +831,7 @@ def attach_chain(
 		kids = []
 		for leg in legs:
 			leg_qty = s.qty * (-flt(leg.actual_qty)) / total
-			part = split(snapshots[leg.name], leg_qty)
+			part = split(snapshots[leg.name], leg_qty, s.get("batch_no"))
 			for k in part:
 				k.warehouse = leg.warehouse
 			kids.extend(part)
