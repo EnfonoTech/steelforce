@@ -55,7 +55,7 @@ REPORTS_WAITING = (
 	"Branch Bonus Eligibility", "Branch Bonus Eligibility Detail", "Branch Sales Target vs Actual", "Sales Person Target vs Actual",
 	"Sales Target Monthly Trend", "Sales Target Scorecard", "Branch-wise Credit Outstanding", "Credit Sales Attachment",
 	"Customer Acquisition and Loyalty Detail", "Delivery Person Payment Pending", "Item-wise Cash Flow", "Item-wise In and Out",
-	"Item-wise In and Out Detail", "Mode of Payment Invoice Wise", "SF DCR Report", "SF DCR Report with Deposits",
+	"Item-wise In and Out Detail", "Mode of Payment Invoice Wise", "SF DCR Report", "SF DCR Report with Deposits", "SF DCR Detail",
 	"Duplicate Customers",
 )
 # reports switched back on once, when their feature arrived (an admin may disable them again afterwards)

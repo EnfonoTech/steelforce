@@ -40,6 +40,7 @@ from frappe import _
 from frappe.utils import add_days, cint, cstr, flt, getdate, nowdate
 
 from steelforce_custom.backoffice.query import fetch_in
+from steelforce_custom.backoffice import compat
 
 # What erpnext's Unreconcile Payment will actually accept -- its validate() hard-codes
 # supported_types = ["Payment Entry", "Journal Entry"] and throws on anything else.
@@ -110,7 +111,7 @@ def advance_entries(company, party_type, party, account=None, from_date=None, to
 	    gets billed, not an allocation somebody chose, and unreconciling one means nothing.
 	"""
 	conditions = [
-		"adv.delinked = 0",
+		compat.advance_in_force("adv"),
 		"adv.company = %(company)s",
 		"adv.event = 'Submit'",
 		"adv.voucher_type = 'Payment Entry'",
@@ -362,10 +363,10 @@ def _leg_counts(rows):
 		""", {"vouchers": chunk}, as_dict=True):
 			counts[r.voucher_no] = {"legs": cint(r.legs), "parties": cint(r.parties)}
 
-		for r in frappe.db.sql("""
+		for r in frappe.db.sql(f"""
 			select voucher_no, count(distinct against_voucher_no) as legs
 			from `tabAdvance Payment Ledger Entry`
-			where delinked = 0 and event = 'Submit' and voucher_no in %(vouchers)s
+			where {compat.advance_in_force()} and event = 'Submit' and voucher_no in %(vouchers)s
 			group by voucher_no
 		""", {"vouchers": chunk}, as_dict=True):
 			seen = counts.setdefault(r.voucher_no, {"legs": 0, "parties": 1})
@@ -794,13 +795,12 @@ def _validate_row(row, closed):
 	# an order advance never wrote a Payment Ledger Entry, so its liveness must be read
 	# from the ledger it actually lives in, or every advance row is refused below
 	if row.get("entry_type") == ORDER_ADVANCE:
-		live = frappe.db.count("Advance Payment Ledger Entry", {
-			"delinked": 0,
+		live = frappe.db.count("Advance Payment Ledger Entry", compat.advance_filters({
 			"event": "Submit",
 			"company": row["company"],
 			"voucher_no": row["voucher_no"],
 			"against_voucher_no": row["against_voucher_no"],
-		})
+		}))
 	else:
 		live = frappe.db.count("Payment Ledger Entry", {
 			"delinked": 0,

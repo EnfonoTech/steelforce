@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils import add_days, flt, getdate
 
 from steelforce_custom.backoffice.pdc_draft import enabled as pdc_draft_enabled
+from steelforce_custom.backoffice import compat
 
 
 def execute(filters=None):
@@ -198,14 +199,9 @@ def _settled_writeoff_subquery(prefix, kind):
 				SELECT 1 FROM `tabAdvance Payment Ledger Entry` {p}_aple
 				WHERE {p}_aple.voucher_no = {p}_pe.name
 					AND {p}_aple.against_voucher_type = 'Sales Order'
-					AND {p}_aple.delinked = 0
+					AND {compat.advance_in_force(p + '_aple')}
 			)
 	)"""
-
-
-SETTLED_CASH_WRITEOFF_SUBQUERY = _settled_writeoff_subquery("wc", "cash")
-SETTLED_BANK_WRITEOFF_SUBQUERY = _settled_writeoff_subquery("wb", "bank")
-SETTLED_CHEQUE_WRITEOFF_SUBQUERY = _settled_writeoff_subquery("wq", "cheque")
 
 
 def _settled_modes_subquery(prefix, kind):
