@@ -4,6 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from steelforce_custom.backoffice import compat
+
 
 @frappe.whitelist()
 def get_available_credit(customer: str, company: str) -> float:
@@ -216,14 +218,14 @@ def loyalty_already_given(sales_invoice) -> dict:
 	# moment it is submitted -- measured on UAT: 0.300 before submit, 0.000 after.
 	# `Advance Payment Ledger Entry` keeps naming the order, which is what makes this stable.
 	rows = frappe.db.sql(
-		"""
+		f"""
 		SELECT DISTINCT ded.name AS deduction, ded.amount, aple.against_voucher_no AS sales_order
 		FROM `tabAdvance Payment Ledger Entry` aple
 		INNER JOIN `tabPayment Entry` pe ON pe.name = aple.voucher_no AND pe.docstatus = 1
 		INNER JOIN `tabPayment Entry Deduction` ded ON ded.parent = pe.name
 		WHERE aple.against_voucher_type = 'Sales Order'
 			AND aple.against_voucher_no IN %(orders)s
-			AND aple.delinked = 0
+			AND {compat.advance_in_force('aple')}
 		""",
 		{"orders": tuple(orders)},
 		as_dict=True,
@@ -261,7 +263,7 @@ def unapplied_order_advance(customer: str, company: str) -> dict:
 		return {"advance": 0.0, "loyalty": 0.0, "orders": []}
 
 	rows = frappe.db.sql(
-		"""
+		f"""
 		SELECT pe.name,
 			(SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabPayment Entry Reference` ref
 			 WHERE ref.parent = pe.name) AS allocated,
@@ -270,7 +272,7 @@ def unapplied_order_advance(customer: str, company: str) -> dict:
 			(SELECT GROUP_CONCAT(DISTINCT aple.against_voucher_no)
 			 FROM `tabAdvance Payment Ledger Entry` aple
 			 WHERE aple.voucher_no = pe.name AND aple.against_voucher_type = 'Sales Order'
-			   AND aple.delinked = 0) AS orders
+			   AND {compat.advance_in_force('aple')}) AS orders
 		FROM `tabPayment Entry` pe
 		WHERE pe.docstatus = 1
 			AND pe.party_type = 'Customer'
@@ -279,7 +281,7 @@ def unapplied_order_advance(customer: str, company: str) -> dict:
 			AND EXISTS (
 				SELECT 1 FROM `tabAdvance Payment Ledger Entry` aple
 				WHERE aple.voucher_no = pe.name AND aple.against_voucher_type = 'Sales Order'
-					AND aple.delinked = 0
+					AND {compat.advance_in_force('aple')}
 			)
 			AND NOT EXISTS (
 				SELECT 1 FROM `tabPayment Entry Reference` ref

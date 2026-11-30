@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, getdate
 
+from steelforce_custom.backoffice import compat
+
 from steelforce_custom.steelforce_custom.report.sf_dcr_report.sf_dcr_report import (
 	RETURN_REFUNDED_CONDITION,
 	_return_refunded_condition,
@@ -565,7 +567,7 @@ def _detail_write_off(params, cost_center):
 				 WHERE wo_per.parent = pe.name AND wo_per.reference_doctype = 'Sales Invoice' LIMIT 1),
 				(SELECT wo_aple.against_voucher_no FROM `tabAdvance Payment Ledger Entry` wo_aple
 				 WHERE wo_aple.voucher_no = pe.name AND wo_aple.against_voucher_type = 'Sales Order'
-				   AND wo_aple.delinked = 0 LIMIT 1)
+				   AND """ + compat.advance_in_force("wo_aple") + """ LIMIT 1)
 			) as reference_name
 		FROM `tabPayment Entry Deduction` ded
 		INNER JOIN `tabPayment Entry` pe ON pe.name = ded.parent

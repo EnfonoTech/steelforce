@@ -46,6 +46,7 @@ from pypika import Field
 from frappe.utils import cint, date_diff, flt, getdate, today
 
 from steelforce_custom.backoffice.query import fetch_in_map
+from steelforce_custom.backoffice import compat
 
 VIEW_ENTRIES = "Advance Entries"
 VIEW_ORDERS = "Order Summary"
@@ -126,7 +127,7 @@ ADVANCE_LEDGER_SQL = """
 	select aple.voucher_no as payment, aple.against_voucher_type as order_type,
 		aple.against_voucher_no as order_no, aple.currency as party_currency, sum(aple.amount) as net
 	from `tabAdvance Payment Ledger Entry` aple
-	where aple.company = %(company)s and aple.delinked = 0 and aple.voucher_type = 'Payment Entry'
+	where aple.company = %(company)s and {in_force} and aple.voucher_type = 'Payment Entry'
 		and aple.against_voucher_type in ('Purchase Order', 'Sales Order')
 	group by aple.voucher_no, aple.against_voucher_type, aple.against_voucher_no, aple.currency
 	having abs(sum(aple.amount)) >= %(tolerance)s
@@ -146,7 +147,7 @@ def to_company(amount, payment, party_type, party_currency, currency) -> float:
 
 def order_advances(filters, currency) -> list:
 	"""One entry per (payment, order): an advance a Payment Entry took against an order."""
-	rows = frappe.db.sql(ADVANCE_LEDGER_SQL, {"company": filters.company, "tolerance": TOLERANCE}, as_dict=True)
+	rows = frappe.db.sql(ADVANCE_LEDGER_SQL.format(in_force=compat.advance_in_force("aple")), {"company": filters.company, "tolerance": TOLERANCE}, as_dict=True)
 	if not rows:
 		return []
 
@@ -271,8 +272,8 @@ def orders_with_no_payment(filters) -> list:
 		backed = {
 			r[0]
 			for r in frappe.db.sql(
-				"""select against_voucher_no from `tabAdvance Payment Ledger Entry`
-				where company = %s and delinked = 0 and against_voucher_type = %s
+				f"""select against_voucher_no from `tabAdvance Payment Ledger Entry`
+				where company = %s and {compat.advance_in_force()} and against_voucher_type = %s
 				group by against_voucher_no having abs(sum(amount)) >= %s""",
 				(filters.company, order_type, TOLERANCE),
 			)

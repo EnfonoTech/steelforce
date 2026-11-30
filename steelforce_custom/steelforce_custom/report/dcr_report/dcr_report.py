@@ -3,6 +3,7 @@
 import frappe
 from frappe.utils import getdate, add_days
 from datetime import datetime, time
+from steelforce_custom.backoffice import compat
 
 
 def color_parent_name(name):
@@ -75,13 +76,12 @@ def execute(filters=None):
     # -------------------------------------------------
     # 2️⃣ PAYMENT ENTRY REFERENCES (ALLOCATED TO INVOICES)
     # -------------------------------------------------
-    refs = frappe.db.sql("""
+    refs = frappe.db.sql(f"""
         SELECT
             per.reference_name AS invoice,
             per.reference_doctype,
             per.allocated_amount,
-            per.advance_voucher_type,
-            per.advance_voucher_no,
+            {compat.advance_order_columns("per", "pe")},
             pe.mode_of_payment,
             pe.name AS payment_entry
         FROM `tabPayment Entry Reference` per

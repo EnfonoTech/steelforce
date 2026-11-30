@@ -42,6 +42,7 @@ from frappe.query_builder.functions import Sum
 from frappe.utils import date_diff, flt, fmt_money, getdate, nowdate
 
 from steelforce_custom.backoffice.open_items import QTY_PRECISION, apply_user_permissions, posting_range
+from steelforce_custom.backoffice import compat
 
 # Both sides of every comparison here are money. A half-thousandth is below the
 # smallest unit any currency on this site is kept in, so anything under it is
@@ -105,7 +106,7 @@ def advance_ledger_balances(company):
 		.select(aple.against_voucher_no.as_("purchase_order"), Sum(aple.amount).as_("net"))
 		.where(
 			(aple.company == company)
-			& (aple.delinked == 0)
+			& compat.advance_in_force_qb(aple)
 			& (aple.against_voucher_type == "Purchase Order")
 		)
 		.groupby(aple.against_voucher_no)

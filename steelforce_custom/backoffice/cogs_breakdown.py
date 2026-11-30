@@ -525,11 +525,21 @@ def _bundle_rows(bundles) -> dict:
 
 def _batch_history(item_code, warehouse, batches) -> list:
 	"""Every Serial and Batch Entry of these batches in this warehouse, in the order ERPNext values them."""
+	# When a bundle was posted: its own posting_datetime where the column exists (a later ERPNext v15 release added
+	# it; 15.69 has only date and time, which is what its BatchNoValuation orders by), else its date and time, else
+	# the ledger entry that carries the bundle, else when it was made -- a site upgraded across that change holds
+	# bundles with only one of the two.
+	moments = ["timestamp(sbb.posting_date, sbb.posting_time)"]
+	if frappe.db.has_column("Serial and Batch Bundle", "posting_datetime"):
+		moments.insert(0, "sbb.posting_datetime")
+	moments += [f"(select {POSTED} from `tabStock Ledger Entry` sle where sle.serial_and_batch_bundle = sbb.name limit 1)",
+		"sbb.creation"]
+	posted = "coalesce(" + ", ".join(moments) + ")"
 	rows = []
 	for chunk in chunks(sorted(batches)):
 		rows += frappe.db.sql(
-			"""select sbb.name as bundle, sbb.voucher_type, sbb.voucher_no, sbb.posting_date,
-				coalesce(sbb.posting_datetime, timestamp(sbb.posting_date, sbb.posting_time)) as posted,
+			f"""select sbb.name as bundle, sbb.voucher_type, sbb.voucher_no, sbb.posting_date,
+				{posted} as posted,
 				sbb.creation, sbe.batch_no, sbe.qty, sbe.stock_value_difference, sbe.idx
 			from `tabSerial and Batch Bundle` sbb
 			join `tabSerial and Batch Entry` sbe on sbe.parent = sbb.name
