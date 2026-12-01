@@ -73,6 +73,13 @@ function sf_sqe_supplies_html(supplies) {
 	);
 }
 
+function sf_sqe_all_optional(fields) {
+	fields.forEach((df) => {
+		df.reqd = 0;
+		delete df.mandatory_depends_on;
+	});
+}
+
 function sf_sqe_hint(supplies, key) {
 	const value = supplies && supplies.requested && supplies.requested[key];
 	return value
@@ -188,6 +195,9 @@ function sf_render_supplier_quick_edit(supplier, data, on_saved) {
 			mandatory_depends_on: "eval:doc.attachment && ['Commercial Registration', 'Trade License', 'National ID / CPR', 'Passport', 'Contract / Agreement'].includes(doc.document_type)",
 		}
 	);
+
+	// the supplier master rules are switched off in Back Office Settings: nothing here is required
+	if (data.rules_on === false) sf_sqe_all_optional(fields);
 
 	const d = new frappe.ui.Dialog({
 		title: __("Quick Edit: {0}", [data.supplier_name || supplier]),

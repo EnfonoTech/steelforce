@@ -25,6 +25,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from steelforce_custom.backoffice import site_switches
 from steelforce_custom.backoffice.party_completeness import CR_FIELD, VAT_FIELD, missing_company_fields
 from steelforce_custom.backoffice.party_contact_cache import party_email_addresses, party_phone_numbers
 from steelforce_custom.backoffice.sales_order_governance import is_credit_customer, missing_credit_customer_requirements
@@ -108,7 +109,7 @@ def get_quick_edit_data(customer: str) -> dict:
 		supplies = dict(note, covered=covered,
 			requested=mc.supplied_by(applied, doc, {"cr": CR_FIELD, "vat": VAT_FIELD, "payment_terms": "payment_terms"}))
 
-	return {
+	data = {
 		"waiting": mc.waiting_note("Customer", customer),
 		"waiting_supplies": supplies,
 		"customer_name": doc.customer_name,
@@ -132,7 +133,20 @@ def get_quick_edit_data(customer: str) -> dict:
 		# Terms and a supporting-document row with its file, not just any file in the sidebar
 		"master_rules": rules,
 		"missing": missing,
+		"rules_on": True,
 	}
+	return data if site_switches.customer_rules_on() else rules_off(data)
+
+
+def rules_off(data: dict) -> dict:
+	"""The customer master rules are switched off in Back Office Settings: nothing blocks billing and nothing in the
+	dialog is required, so the dialog says so instead of naming what the switched-off rules would ask for."""
+	data["missing"] = {key: [] for key in data["missing"]}
+	data["master_rules"] = dict(data["master_rules"], applies=False, missing=[])
+	if data.get("waiting_supplies"):
+		data["waiting_supplies"]["covered"] = []
+	data["rules_on"] = False
+	return data
 
 
 @frappe.whitelist()
