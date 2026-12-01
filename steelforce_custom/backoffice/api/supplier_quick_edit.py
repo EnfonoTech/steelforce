@@ -24,6 +24,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr
 
+from steelforce_custom.backoffice import site_switches
 from steelforce_custom.backoffice.party_contact_cache import party_email_addresses, party_phone_numbers
 
 PARTY = "Supplier"
@@ -118,7 +119,7 @@ def get_quick_edit_data(supplier: str) -> dict:
 	# save of it goes through without one (party_documents.validate_supplier_cr)
 	if pd.missing_cr(doc) and "cr number" not in named and not (supplies and "cr" in supplies["requested"]):
 		required.append(_("CR Number"))
-	return {
+	data = {
 		"waiting": mc.waiting_note(PARTY, supplier),
 		"supplier_name": doc.supplier_name,
 		"supplier_type": doc.supplier_type,
@@ -148,7 +149,19 @@ def get_quick_edit_data(supplier: str) -> dict:
 		"blocking": [item for item in state.missing if item not in (supplies or {}).get("covered", ())],
 		"waiting_supplies": supplies,
 		"expired": state.expired,
+		"rules_on": True,
 	}
+	return data if site_switches.supplier_rules_on() else rules_off(data)
+
+
+def rules_off(data: dict) -> dict:
+	"""The supplier master rules are switched off in Back Office Settings: nothing blocks purchases or payments and
+	nothing in the dialog is required, so the dialog says so instead of naming what the switched-off rules would ask for."""
+	data.update(blocking=[], expired=[], required_missing=[], tax_id_required=False, cr_required=False, cr_exempt=True,
+		payment_terms_required=False, rules_apply=False, needs_document=False, rules_on=False)
+	if data.get("waiting_supplies"):
+		data["waiting_supplies"]["covered"] = []
+	return data
 
 
 @frappe.whitelist()

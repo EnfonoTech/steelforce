@@ -111,6 +111,15 @@ function sf_cqe_supplies_html(supplies) {
 	);
 }
 
+function sf_cqe_all_optional(fields) {
+	fields.forEach((df) => {
+		df.reqd = 0;
+		delete df.mandatory_depends_on;
+		// "Required for a credit customer." and the like
+		if (["phone_2", "email", "attachment"].includes(df.fieldname)) delete df.description;
+	});
+}
+
 function sf_cqe_hint(supplies, key) {
 	const value = supplies && supplies.requested && supplies.requested[key];
 	return value
@@ -279,6 +288,9 @@ function render_quick_edit_dialog(customer, data, on_saved) {
 			}
 		);
 	}
+
+	// the customer master rules are switched off in Back Office Settings: nothing here is required
+	if (data.rules_on === false) sf_cqe_all_optional(fields);
 
 	const dialog = new frappe.ui.Dialog({
 		title: __("Quick Edit: {0}", [data.customer_name]),
