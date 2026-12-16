@@ -1,18 +1,11 @@
 // apps/steelforce_custom/steelforce_custom/report/mis_profit_and_loss/mis_profit_and_loss.js
 //
 // The management profit and loss of a company with the vouchers other companies charged to its cost centres
-// (sf_trading/mis_profit_loss.py). Every amount drills into the vouchers behind it (MIS Profit and Loss Detail).
+// (steelforce_custom/backoffice/mis_profit_loss.py). Every amount drills into the vouchers behind it (MIS Profit and Loss Detail).
 
 frappe.query_reports["MIS Profit and Loss"] = {
 	filters: [
-		{
-			fieldname: "company",
-			label: __("Company"),
-			fieldtype: "Link",
-			options: "Company",
-			reqd: 1,
-			default: frappe.defaults.get_user_default("Company"),
-		},
+		steelforce_custom.backoffice.mis_pl.company_filter(),
 		...steelforce_custom.backoffice.mis_pl.period_filters(),
 		{
 			fieldname: "periodicity",
@@ -56,13 +49,9 @@ frappe.query_reports["MIS Profit and Loss"] = {
 			fieldtype: "MultiSelectList",
 			get_data: (txt) => frappe.db.get_link_options("Branch", txt),
 		},
-		{
-			fieldname: "cost_center",
-			label: __("Cost Center"),
-			fieldtype: "Link",
-			options: "Cost Center",
-			get_query: () => ({ filters: { company: frappe.query_report.get_filter_value("company") } }),
-		},
+		steelforce_custom.backoffice.mis_pl.based_on_filter(),
+		steelforce_custom.backoffice.mis_pl.cost_center_filter(),
+		steelforce_custom.backoffice.mis_pl.alternative_filter(),
 		{
 			fieldname: "show_percent",
 			label: __("Show % of Revenue"),

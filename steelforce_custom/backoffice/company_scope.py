@@ -1,7 +1,7 @@
 # apps/steelforce_custom/steelforce_custom/company_scope.py
 """Masters with no company of their own, kept to the document's company.
 
-Branch, Price List, Sales Person, Mode of Payment and Alternative Cost Center carry no `company`
+Branch, Price List, Sales Person and Mode of Payment carry no `company`
 field, so ERPNext offers every one of them on every company's documents. With a second trading
 company on the site (Oman, 2026-11-26) a Bahrain branch, a BHD price list or a Bahrain salesman
 could land on an Oman invoice. What ties each of them to a company here:
@@ -13,7 +13,9 @@ could land on an Oman invoice. What ties each of them to a company here:
   Sales Person             its Applicable Companies rows (Salesperson Company); with none, the
                            company of its Employee; with neither, every company
   Mode of Payment          the companies it has an account row for; with none, every company
-  Alternative Cost Center  its Company (cc_company)
+
+The Alternative Cost Center is not one of them: it may name a cost centre of any company on purpose
+(alternative_cost_center.py).
 
 A master with no company at all stays offered everywhere, so a site that has configured nothing
 behaves as before. The pickers on the vouchers ask the queries below (public/js/company_scope.js);
@@ -78,16 +80,10 @@ def mode_of_payment_companies(mode_of_payment):
 	return companies or None
 
 
-def alternative_cost_center_companies(name):
-	company = frappe.db.get_value("Alternative Cost Center", name, "cc_company")
-	return {company} if company else None
-
-
 OWNERS = {
 	"Branch": branch_companies,
 	"Sales Person": sales_person_companies,
 	"Mode of Payment": mode_of_payment_companies,
-	"Alternative Cost Center": alternative_cost_center_companies,
 }
 
 
@@ -116,8 +112,8 @@ def _mapped_from_another_company(doc):
 
 
 def validate_company_links(doc, method=None):
-	"""validate: refuse a Branch / Price List / Sales Person / Mode of Payment / Alternative Cost
-	Center that belongs to another company, on the document or any of its rows.
+	"""validate: refuse a Branch / Price List / Sales Person / Mode of Payment that belongs to
+	another company, on the document or any of its rows.
 
 	A row with a company of its own (Item Defaults on Item / Item Group / Brand) is checked against
 	that company; every other row against the document's."""

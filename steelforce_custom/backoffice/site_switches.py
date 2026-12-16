@@ -216,9 +216,9 @@ def branch_price_list_guard(doc, method=None):
 
 
 # ─── a second company: alternative cost centres and inter-company invoices ───────────────────────────────────────
-# Copied for the day this site gets a second company (user, 23 Nov 2026); both OFF. With one company neither has
-# anything to act on: an alternative cost centre must belong to ANOTHER company, and an inter-company invoice needs an
-# internal customer that represents another company.
+# Copied for the day this site gets a second company (user, 23 Nov 2026); both OFF. An alternative cost centre may be
+# any cost centre, this company's included (16 Dec 2026), so it is useful with one company too; an inter-company
+# invoice needs an internal customer that represents another company.
 ALT_CC_SWITCH = "alternative_cost_centers"
 INTER_COMPANY_SWITCH = "inter_company_invoices"
 
@@ -231,7 +231,7 @@ def _alt_cc_dimension():
 
 
 def alt_cc_validate(doc, method=None):
-	"""validate on every document: an alternative cost centre is an enabled leaf of ANOTHER company. A document type that
+	"""validate on every document: an alternative cost centre is an enabled leaf, of any company. A document type that
 	does not carry the field (every one, until the dimension is made) costs one look in a cached list."""
 	from steelforce_custom.backoffice import alternative_cost_center as acc
 

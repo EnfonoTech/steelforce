@@ -1,6 +1,6 @@
 // apps/steelforce_custom/steelforce_custom/public/js/company_scope.js
 // The pickers for masters that carry no company of their own -- Branch, Sales Person, Mode of
-// Payment, Alternative Cost Center and a row's Price List -- offer only what belongs to the
+// Payment and a row's Price List -- offer only what belongs to the
 // document's company (sf_trading/company_scope.py says what "belongs" means for each). Wired
 // generically: every such Link on the voucher and on each of its tables, so a field added later is
 // covered too. The header Price List is restricted by public/js/branch_price_list.js with the same
@@ -28,7 +28,6 @@
 			// Payment Advice never pays by phone (its own form script said so before this one)
 			filters: { company: frm.doc.company || "", exclude_type: frm.doctype === "Payment Advice" ? "Phone" : "" },
 		}),
-		"Alternative Cost Center": (frm) => (frm.doc.company ? { filters: { cc_company: frm.doc.company } } : {}),
 		"Price List": (frm, row) => ({
 			query: "steelforce_custom.backoffice.branch_price_list.branch_price_list_query",
 			filters: {

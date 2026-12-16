@@ -123,6 +123,71 @@ frappe.provide("steelforce_custom.backoffice.mis_pl");
 		];
 	};
 
+	// ─── the company and cost centre filters ────────────────────────────────────────────────────
+	// Cost Center: several of the company's own cost centres (a group means its whole branch); it narrows the company's own
+	// lines (as posted) and the lines other companies charged to those cost centres. Alternative Cost Center: several cost
+	// centres of ANY company; it keeps only the lines charged to them (charged in to this company, or charged out to
+	// another). The server (mis_profit_loss.validate_scope) refuses a cost centre of another company under Cost Center.
+
+	pl.as_list = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+
+	pl.company_filter = () => ({
+		fieldname: "company",
+		label: __("Company"),
+		fieldtype: "Link",
+		options: "Company",
+		reqd: 1,
+		default: frappe.defaults.get_user_default("Company"),
+		// a filter with an on_change of its own is not refreshed by the report: this one does, once the cost centres fit the company
+		on_change: (report) => pl.company_changed(report || frappe.query_report),
+	});
+
+	pl.company_changed = function (report) {
+		const company = report.get_filter_value("company");
+		const chosen = pl.as_list(report.get_filter_value("cost_center"));
+		if (!company || !chosen.length) {
+			report.refresh(true);
+			return;
+		}
+		// keep only the cost centres that belong to the company now chosen; a company switch must not leave another's behind
+		frappe.db
+			.get_list("Cost Center", { filters: { name: ["in", chosen], company: company }, fields: ["name"], limit: 1000 })
+			.then((rows) => {
+				const own = chosen.filter((name) => rows.some((row) => row.name === name));
+				if (own.length === chosen.length) {
+					report.refresh(true);
+				} else {
+					report.set_filter_value("cost_center", own);
+				}
+			});
+	};
+
+	pl.cost_center_filter = () => ({
+		fieldname: "cost_center",
+		label: __("Cost Center"),
+		fieldtype: "MultiSelectList",
+		description: __("This company's own cost centres; a group takes its whole branch."),
+		get_data: (txt) =>
+			frappe.db.get_link_options("Cost Center", txt, { company: frappe.query_report.get_filter_value("company") }),
+	});
+
+	// the books (each line where it was posted), or each line at its Alternative Cost Center (and that one's company)
+	pl.based_on_filter = () => ({
+		fieldname: "based_on",
+		label: __("Based On"),
+		fieldtype: "Select",
+		options: "Cost Center\nAlternative Cost Center",
+		default: "Cost Center",
+	});
+
+	pl.alternative_filter = () => ({
+		fieldname: "alternative_cost_center",
+		label: __("Alternative Cost Center"),
+		fieldtype: "MultiSelectList",
+		description: __("Cost centres of any company that lines were charged to (charged in, or charged out). Only those lines are counted."),
+		get_data: (txt) => frappe.db.get_link_options("Alternative Cost Center", txt, { disabled: 0 }),
+	});
+
 	pl.column_scope = function (report, fieldname) {
 		const meta = (report.data || []).find((d) => d.columns_meta);
 		const known = meta && meta.columns_meta[fieldname];
@@ -144,8 +209,12 @@ frappe.provide("steelforce_custom.backoffice.mis_pl");
 		if (row.origin && ORIGIN[row.origin]) route.origin = ORIGIN[row.origin];
 		if (row.is_line && row.account) route.account = [row.account];
 		if (row.source_company) route.source_company = row.source_company;
-		const cost_center = scope.cost_center !== undefined ? scope.cost_center : filters.cost_center;
-		if (cost_center) route.cost_center = cost_center;
+		// a cost-centre column opens its own cost centre, else what the filter names; the detail's filter is a list either way
+		const cost_centers = scope.cost_center !== undefined ? pl.as_list(scope.cost_center) : pl.as_list(filters.cost_center);
+		if (cost_centers.length) route.cost_center = cost_centers;
+		const alternatives = pl.as_list(filters.alternative_cost_center);
+		if (alternatives.length) route.alternative_cost_center = alternatives;
+		route.based_on = filters.based_on || "Cost Center";
 		if (filters.branch && filters.branch.length) route.branch = filters.branch;
 		return route;
 	};
@@ -217,8 +286,10 @@ frappe.provide("steelforce_custom.backoffice.mis_pl");
 		};
 		if (filters.from_fiscal_year) route.from_fiscal_year = filters.from_fiscal_year;
 		if (filters.to_fiscal_year) route.to_fiscal_year = filters.to_fiscal_year;
-		if (filters.cost_center) route.cost_center = filters.cost_center;
+		if (pl.as_list(filters.cost_center).length) route.cost_center = pl.as_list(filters.cost_center);
+		if (pl.as_list(filters.alternative_cost_center).length) route.alternative_cost_center = pl.as_list(filters.alternative_cost_center);
 		if (filters.branch && filters.branch.length) route.branch = filters.branch;
+		route.based_on = filters.based_on || "Cost Center";
 		return route;
 	};
 

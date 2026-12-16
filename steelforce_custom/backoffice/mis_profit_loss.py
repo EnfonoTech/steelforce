@@ -1,9 +1,11 @@
 # steelforce_custom/backoffice/mis_profit_loss.py
 """MIS Profit and Loss -- the management view of a company's profit, with alternative cost centres.
 
-What the books say and what management sees differ by exactly one thing here: a voucher can be charged to a cost
-centre of ANOTHER company (the Alternative Cost Center dimension, steelforce_custom/backoffice/alternative_cost_center.py). So,
-for the company the report is run for:
+Based On. **Cost Center** (the default): the books, each line where it was posted -- the same figures as ERPNext's
+own Profit and Loss, no bridge. **Alternative Cost Center**: a line that names an Alternative Cost Center (any cost
+centre, of this company or another: steelforce_custom/backoffice/alternative_cost_center.py) counts there and in that cost centre's
+company. What the books say and what that view shows then differ by exactly that. For the company the report is run
+for:
 
 * **Own books** -- the profit and loss lines of the company's own General Ledger.
 * **Charged out** -- lines the company posted but charged to a cost centre of another company. They are the
@@ -13,6 +15,9 @@ for the company the report is run for:
   at the voucher date's exchange rate into this company's currency.
 
     MIS profit  =  profit per books  -  charged out  +  charged in
+
+A line moved between two cost centres of this company is charged out of the one and in to the other only where that
+matters: when a Cost Center filter or Columns By Cost Center separates them (`own_origin`, `build_model`).
 
 The report shows that sum under the profit, and checks it against the profit above it.
 
@@ -28,6 +33,14 @@ The layout is the management one, each step with its margin on revenue:
 An account goes to a section by the same rules as the Cash Flow Statement (account type, then root type and
 name words, then the override on Back Office Settings > Cash Flow Statement), with one refinement for a chart whose
 sales accounts were never typed: see `refine_line`.
+
+Filters. Cost Center is a list of this company's own cost centres (a group means its whole branch): on the books basis it
+narrows the lines as posted; on the Alternative basis each line where it counts, and the lines other companies charged to
+those cost centres. Alternative Cost Center is a list of
+cost centres of ANY company: it keeps only the ledger rows that carry one of them, so what other companies charged to this
+one (added to the figures) and what this company charged to others (the bridge) can each be cut by where it was charged. The
+company's ordinary lines carry none and are left out while it is set. Both apply together (and); a Cost Center of another
+company is refused, not silently empty (`validate_scope`).
 
 Columns: a period each (total, monthly, quarterly, yearly), or the previous period / the same period last year
 beside the current one with the change, or a cost centre each (an own line by the cost centre it was posted to,
@@ -79,6 +92,9 @@ PERIODICITY = ("Total", "Monthly", "Quarterly", "Half-Yearly", "Yearly")
 FILTER_BASED_ON = ("Date Range", "Fiscal Year")
 COMPARISONS = ("None", "Previous Period", "Same Period Last Year")
 COLUMNS_BY = ("Period", "Cost Center")
+#: Based On: the books (each line where it was posted; the default), or each line at its Alternative Cost Center
+BASES = ("Cost Center", "Alternative Cost Center")
+BOOKS, ALTERNATIVE = BASES
 DETAIL_LEVELS = ("Sections Only", "Sections and Accounts")
 NO_CC = "(no cost centre)"
 
@@ -156,6 +172,8 @@ IN_ROWS = (
 	+ BASE + " and gle.company != %(company)s and gle." + ALT_FIELD + " in %(alts)s"
 )
 IN_GROUP = " group by gle.company, gle.account, gle.posting_date, alt"
+#: the Alternative Cost Center filter: only ledger rows that carry one of the chosen alternative cost centres
+ALT_NARROW = " and gle." + ALT_FIELD + " in %(alt_filter)s"
 
 
 def alternatives() -> dict:
@@ -169,26 +187,69 @@ def has_dimension() -> bool:
 	return bool(frappe.db.has_column("GL Entry", ALT_FIELD))
 
 
+def alt_filter(filters) -> list:
+	"""The alternative cost centres the report is narrowed to (`validate` has checked them); none: it is not narrowed."""
+	return money.names_of(filters.get("alternative_cost_center"))
+
+
 def fetch_own(filters, scope_sql, scope_params):
 	params = dict(scope_params, company=filters.company, from_date=filters.range_from, to_date=filters.range_to)
-	return frappe.db.sql(OWN_ROWS + scope_sql + OWN_GROUP, params)
+	chosen = alt_filter(filters)
+	narrow = ""
+	if chosen:
+		narrow, params["alt_filter"] = ALT_NARROW, tuple(chosen)
+	return frappe.db.sql(OWN_ROWS + scope_sql + narrow + OWN_GROUP, params)
+
+
+def cost_centre_scope(filters):
+	"""The cost centres in view: the Cost Center filter (a group takes its whole branch) within the user's own Cost Center
+	permissions; None when nothing limits them."""
+	allowed = set(money.cost_centers(filters.cost_center)) if filters.get("cost_center") else None
+	permitted = money.permitted("Cost Center")
+	if permitted is not None:
+		allowed = set(permitted) if allowed is None else (allowed & set(permitted))
+	return allowed
 
 
 def charged_in_scope(filters, mine, alts):
 	"""None for every cost centre of this company, else the alternative cost centres the Cost Center filter and the user's
 	own Cost Center permissions allow. A charged-in line is as private as the cost centre it was charged to."""
-	allowed = set(money.cost_centers(filters.cost_center)) if filters.get("cost_center") else None
-	permitted = money.permitted("Cost Center")
-	if permitted is not None:
-		allowed = set(permitted) if allowed is None else (allowed & set(permitted))
+	allowed = cost_centre_scope(filters)
 	if allowed is None:
 		return None
 	return {a for a in mine if alts[a][1] in allowed}
 
 
+def effective(cc, alt, alts, company, based_on):
+	"""(company, cost centre) an own ledger row counts at: where it was posted on the books basis, or with no (known)
+	alternative; else the alternative cost centre and its company -- this company's or another's."""
+	target = alts.get(alt) if alt else None
+	if based_on != ALTERNATIVE or not target:
+		return company, cc or ""
+	return target[0], target[1] or ""
+
+
+def own_origin(cc, alt, alts, company, based_on, allowed):
+	"""(origin, cost centre shown) of an own row against the cost centres in view (`allowed`, None: all): posted and
+	counted inside -> OWN; posted inside, counts outside (another company, or a cost centre out of view) -> OUT; posted
+	outside, counts inside (a cost centre of this company in view) -> IN; neither -> (None, None)."""
+	eff_company, eff_cc = effective(cc, alt, alts, company, based_on)
+	posted_in = allowed is None or (cc or "") in allowed
+	eff_in = eff_company == company and (allowed is None or eff_cc in allowed)
+	if posted_in and eff_in:
+		return OWN, eff_cc
+	if posted_in:
+		return OUT, cc or ""
+	if eff_in:
+		return IN, eff_cc
+	return None, None
+
+
 def fetch_in(filters, alts, cc_alts):
-	"""Rows other companies posted and charged to a cost centre of this one; `cc_alts` (None: all) narrows them to given ones."""
-	wanted = [a for a in alts if cc_alts is None or a in cc_alts]
+	"""Rows other companies posted and charged to a cost centre of this one; `cc_alts` (None: all) narrows them to given ones,
+	and the Alternative Cost Center filter to the ones it names."""
+	chosen = set(alt_filter(filters))
+	wanted = [a for a in alts if (cc_alts is None or a in cc_alts) and (not chosen or a in chosen)]
 	if not wanted:
 		return []
 	params = dict(company=filters.company, from_date=filters.range_from, to_date=filters.range_to, alts=tuple(wanted))
@@ -295,8 +356,8 @@ def period_columns(filters) -> Columns:
 class Model:
 	"""Every figure of the report, per column: {section: {line key: line}}, what was charged out, and the profit per books."""
 
-	def __init__(self, columns):
-		self.columns, self.n = columns, len(columns)
+	def __init__(self, columns, based_on=BOOKS):
+		self.columns, self.n, self.based_on = columns, len(columns), based_on
 		self.sections = defaultdict(dict)
 		self.out = {}
 		self.books = [0.0] * self.n
@@ -309,22 +370,35 @@ class Model:
 		return found
 
 
-def build_model(own_rows, in_rows, accounts, source_accounts, alts, company, columns, rates) -> Model:
-	"""own_rows: (account, date, cost centre, alternative, net); in_rows: (company, account, date, alternative, net)."""
-	model = Model(columns)
+def build_model(own_rows, in_rows, accounts, source_accounts, alts, company, columns, rates, based_on=BOOKS, allowed=None) -> Model:
+	"""own_rows: (account, date, cost centre, alternative, net); in_rows: (company, account, date, alternative, net).
+	`allowed`: the cost centres in view when own rows were read without them (the Alternative basis), else None.
+
+	An own row is in the books of the column it was posted in. On the Alternative basis it counts in the column of its
+	alternative cost centre; when that is another company, or another column, or out of view, it is charged out of the
+	column it was posted in -- and, when it is a cost centre of this company in view, charged in to that one."""
+	model = Model(columns, based_on)
+	abbr = frappe.get_cached_value("Company", company, "abbr") or company if own_rows else company
 	for account, on, cc, alt, net in own_rows:
-		i = columns.index(on, cc)
 		meta = accounts.get(account)
-		if i is None or not meta:
+		if not meta:
 			continue
 		net = flt(net)
-		model.books[i] += net
-		target = alts.get(alt)
-		if alt and target and target[0] != company:
-			slot = model.out.setdefault((target[0], account), dict(label=meta["label"], company=target[0], account=account, vals=[0.0] * model.n))
-			slot["vals"][i] += net
+		eff_company, eff_cc = effective(cc, alt, alts, company, based_on)
+		posted_in = allowed is None or (cc or "") in allowed
+		i = columns.index(on, cc) if posted_in else None
+		j = columns.index(on, eff_cc) if eff_company == company and (allowed is None or eff_cc in allowed) else None
+		if i is not None:
+			model.books[i] += net
+		if i is not None and i == j:
+			model.line(meta["section"], (OWN, account), meta["label"], OWN, account=account)["vals"][i] += net
 			continue
-		model.line(meta["section"], (OWN, account), meta["label"], OWN, account=account)["vals"][i] += net
+		if i is not None:
+			slot = model.out.setdefault((eff_company, account), dict(label=meta["label"], company=eff_company, account=account, vals=[0.0] * model.n))
+			slot["vals"][i] += net
+		if j is not None:
+			label = "%s: %s" % (abbr, meta["base"])
+			model.line(meta["section"], (IN, company, account), label, IN, account=account, source_company=company)["vals"][j] += net
 	for source, account, on, alt, net in in_rows:
 		target = alts.get(alt)
 		meta = (source_accounts.get(source) or {}).get(account)
@@ -430,18 +504,21 @@ def statement_rows(model: Model, out: Out, detail: str, show_zero: bool) -> dict
 
 
 def bridge_rows(model: Model, out: Out, company, mis_net):
-	"""Profit per books, less what was charged out, plus what was charged in: and a check against the profit above."""
+	"""Profit per books, less what was charged out, plus what was charged in: and a check against the profit above. On the
+	books basis nothing moved: the figures are the books, and no bridge is shown."""
 	n = model.n
 	books = list(model.books)
 	out_total = [sum(s["vals"][i] for s in model.out.values()) for i in range(n)]
 	in_total = [sum(line["vals"][i] for sec in model.sections.values() for k, line in sec.items() if line["origin"] == IN) for i in range(n)]
+	if model.based_on != ALTERNATIVE:
+		return {"books": books, "out": out_total, "in": in_total, "mis": list(books), "difference": [0.0] * n}
 	out.add(_("Bridge to the books of %s") % company, None, 0, bold=1, is_header=1)
 	out.add(_("Profit per books (as posted)"), books, 1, bold=1, is_bridge=1, origin="books")
-	row = out.add(_("Effect of lines charged out to other companies' cost centres"), [-v for v in out_total], 1, is_bridge=1, origin=OUT, drill_title="charged out")
+	row = out.add(_("Effect of lines charged out to cost centres outside this view"), [-v for v in out_total], 1, is_bridge=1, origin=OUT, drill_title="charged out")
 	for slot in sorted(model.out.values(), key=lambda s: (s["company"], s["label"])):
 		out.add("↳ %s: %s" % (slot["company"], slot["label"]), [-v for v in slot["vals"]], 2, is_line=1, origin=OUT,
 			source_company=slot["company"], account=slot["account"], drill_title="charged out")
-	out.add(_("Effect of lines charged in from other companies"), in_total, 1, is_bridge=1, origin=IN, drill_title="charged in")
+	out.add(_("Effect of lines charged in from cost centres outside this view"), in_total, 1, is_bridge=1, origin=IN, drill_title="charged in")
 	mis = [books[i] - out_total[i] + in_total[i] for i in range(n)]
 	out.add(_("Net profit, management view"), mis, 1, bold=1, is_total=1, is_bridge=1, origin="mis")
 	diff = [mis[i] - mis_net[i] for i in range(n)]
@@ -494,18 +571,52 @@ def validate(filters):
 		if (filters.get(name) or default) not in allowed:
 			frappe.throw(_("%s must be one of: %s.") % (_(name.replace("_", " ").title()), ", ".join(allowed)))
 		filters[name] = filters.get(name) or default
+	filters.based_on = filters.get("based_on") or BOOKS
+	if filters.based_on not in BASES:
+		frappe.throw(_("Based On must be one of: %s.") % ", ".join(BASES))
 	resolve_period(filters)
+	validate_scope(filters)
 	if filters.comparison != "None" and filters.periodicity != "Total":
 		frappe.throw(_("A comparison needs Periodicity Total."))
 	if filters.comparison != "None" and filters.columns_by == "Cost Center":
 		frappe.throw(_("A comparison is of periods: choose Columns By Period."))
 
 
-def cost_centre_columns(own_rows, in_rows, alts, company) -> Columns:
+def validate_scope(filters):
+	"""Cost Center is a list of this company's own cost centres (a cost centre of another company would silently empty the
+	report: own lines are the company's, and a charged-in line is matched to the cost centre it was charged to). Alternative
+	Cost Center is a list of mirrors, of any company. Both are set to lists, whatever way they arrived."""
+	centres = money.names_of(filters.get("cost_center"))
+	if centres:
+		found = {r.name: r.company for r in frappe.get_all("Cost Center", filters={"name": ["in", centres]}, fields=["name", "company"], limit_page_length=0)}
+		for name in centres:
+			if name not in found:
+				frappe.throw(_("Cost Center {0} does not exist.").format(frappe.bold(name)))
+			if found[name] != filters.company:
+				frappe.throw(_("Cost Center {0} belongs to {1}, not to {2}. Choose cost centres of {2}; a cost centre of another company is chosen under Alternative Cost Center.").format(
+					frappe.bold(name), found[name], filters.company))
+	filters.cost_center = centres
+	chosen = money.names_of(filters.get("alternative_cost_center"))
+	if chosen:
+		known = alternatives()
+		for name in chosen:
+			if name not in known:
+				frappe.throw(_("{0} is not an Alternative Cost Center.").format(frappe.bold(name)))
+	filters.alternative_cost_center = chosen
+
+
+def cost_centre_columns(own_rows, in_rows, alts, company, based_on=BOOKS, allowed=None) -> Columns:
+	"""A column for each cost centre of this company a figure counts at: where own rows were posted (in view), where they
+	were moved to inside this company (Alternative basis), and where other companies charged in."""
 	names = set()
 	for _a, _on, cc, alt, _n in own_rows:
-		if not (alt and alts.get(alt) and alts[alt][0] != company):
+		eff_company, eff_cc = effective(cc, alt, alts, company, based_on)
+		if eff_company != company:
+			continue
+		if allowed is None or (cc or "") in allowed:
 			names.add(cc or NO_CC)
+		if allowed is None or eff_cc in allowed:
+			names.add(eff_cc or NO_CC)
 	for _s, _a, _on, alt, _n in in_rows:
 		if alts.get(alt):
 			names.add(alts[alt][1] or NO_CC)
@@ -518,17 +629,21 @@ def build(filters) -> dict:
 	currency = frappe.get_cached_value("Company", company, "default_currency")
 	alts = alternatives()
 	mine = [name for name, (c, _cc) in alts.items() if c == company]
-	scope_sql, scope_params = money.scope_params(filters)
+	moving = filters.based_on == ALTERNATIVE and has_dimension()
+	# on the Alternative basis a line counts where it was charged: the cost centres in view are applied after the move
+	scope_sql, scope_params = money.scope_params(filters, with_cost_centres=not moving)
+	allowed = cost_centre_scope(filters) if moving else None
 	columns = period_columns(filters) if filters.columns_by == "Period" else None
 	filters.range_from, filters.range_to = columns.span if columns else (filters.from_date, filters.to_date)
 	own_rows = _own_rows(filters, scope_sql, scope_params)
-	in_rows = fetch_in(filters, mine, charged_in_scope(filters, mine, alts)) if has_dimension() else []
+	in_rows = fetch_in(filters, mine, charged_in_scope(filters, mine, alts)) if moving else []
+	based_on = filters.based_on if moving else BOOKS
 	if columns is None:
-		columns = cost_centre_columns(own_rows, in_rows, alts, company)
+		columns = cost_centre_columns(own_rows, in_rows, alts, company, based_on, allowed)
 	accounts = pl_accounts(company)
 	sources = {s: pl_accounts(s) for s in {r[0] for r in in_rows}}
 	rates = Rates(currency)
-	model = build_model(own_rows, in_rows, accounts, sources, alts, company, columns, rates)
+	model = build_model(own_rows, in_rows, accounts, sources, alts, company, columns, rates, based_on, allowed)
 	running = accumulating(filters, columns)
 	if running:
 		accumulate(model)
@@ -536,7 +651,7 @@ def build(filters) -> dict:
 	totals = statement_rows(model, out, filters.detail, cint(filters.get("show_zero_rows")))
 	bridge = bridge_rows(model, out, company, totals["net"] or [0.0] * model.n)
 	return dict(model=model, out=out, columns=columns, currency=currency, totals=totals, bridge=bridge, rates=rates,
-		scoped=bool(scope_sql), dimension=has_dimension(), company=company, accumulated=running)
+		scoped=bool(scope_sql) or allowed is not None, dimension=has_dimension(), company=company, accumulated=running, based_on=based_on)
 
 
 def accumulate(model: Model):
@@ -558,6 +673,8 @@ def _own_rows(filters, scope_sql, scope_params):
 	"""Own rows; with no alternative cost centre column yet, every row is simply the company's own."""
 	if has_dimension():
 		return fetch_own(filters, scope_sql, scope_params)
+	if alt_filter(filters):
+		return []  # no ledger row can carry an alternative cost centre before the dimension exists
 	query = OWN_ROWS.replace("ifnull(gle." + ALT_FIELD + ", '')", "''")
 	params = dict(scope_params, company=filters.company, from_date=filters.range_from, to_date=filters.range_to)
 	return frappe.db.sql(query + scope_sql + OWN_GROUP, params)
@@ -609,8 +726,13 @@ def message(result, filters):
 	worst = max((abs(d) for d in result["bridge"]["difference"]), default=0)
 	if worst >= 0.0005:
 		notes.append(_("The bridge to the books is %s away from the net profit: tell the accounts team.") % flt(worst, 3))
-	if result["scoped"] or filters.get("cost_center"):
-		notes.append(_("Branch applies to the company's own lines; a cost centre applies to own lines (as posted) and to charged-in lines (as charged)."))
+	if (result["scoped"] or filters.get("cost_center")) and result.get("based_on") == ALTERNATIVE:
+		notes.append(_("Branch applies to the company's own lines as posted; a cost centre applies to each line where it was charged."))
+	if alt_filter(filters) and result.get("based_on") == ALTERNATIVE:
+		notes.append(_("Alternative Cost Center: only lines charged to the chosen alternative cost centres are counted. Those other companies charged in are added to the "
+			"figures, those this company charged out are in the bridge; the company's ordinary lines are left out, so Profit per books is only the part that was charged out."))
+	elif alt_filter(filters):
+		notes.append(_("Alternative Cost Center: only lines that carry one of the chosen alternative cost centres are counted, where they were posted."))
 	return "<br>".join(notes) or None
 
 
@@ -641,9 +763,10 @@ def summary(result):
 		card(_("EBITDA"), ebitda),
 		card(_("Net Profit"), net),
 		ratio(_("Net Margin"), margin(net, revenue)),
+	] + ([
 		card(_("Charged In"), pick(result["bridge"]["in"])),
 		card(_("Charged Out, Added Back"), -pick(result["bridge"]["out"])),
-	]
+	] if result.get("based_on") == ALTERNATIVE else [])
 
 
 def chart(result):

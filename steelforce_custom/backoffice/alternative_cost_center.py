@@ -1,11 +1,12 @@
 # steelforce_custom/backoffice/alternative_cost_center.py
-"""Alternative Cost Center -- charging a voucher to a cost centre of ANOTHER company as well as its own.
+"""Alternative Cost Center -- the cost centre a voucher line really belongs to, beside the one it is posted to.
 
 The need. A company often pays for something that belongs to a sister company (a freight bill, rent, a
-salary). The voucher stays in the paying company's books, with its own cost centre, but the management
-accounts of the other company must show it too. The user picks, on the voucher or on any of its rows, a cost
-centre of the other company; the MIS Profit and Loss (steelforce_custom/backoffice/mis_profit_loss.py) then shows it in that
-company's figures, separately marked, with the vouchers behind it.
+salary), or that one of its cost centres pays for another. The voucher stays in the paying company's books,
+with its own cost centre, and the user picks, on the voucher or on any of its rows, the cost centre it belongs
+to -- of any company, this one included (user, 16 Dec 2026). The MIS Profit and Loss
+(steelforce_custom/backoffice/mis_profit_loss.py) shows the books by default; Based On = Alternative Cost Center shows each line
+at its alternative cost centre and that cost centre's company, separately marked, with the vouchers behind it.
 
 How it is held. The choice is an ERPNext **Accounting Dimension**, which is the one mechanism that carries a
 value from a voucher row to its General Ledger entry (the row's value wins over the header's, and rows with
@@ -17,9 +18,8 @@ The mirror's company is held in `cc_company`, never `company`: ERPNext refuses a
 belongs to a different company than the voucher (`validate_company_in_accounting_dimension` checks every dimension
 whose doctype has a field called `company`), which is exactly what this dimension exists to allow.
 
-What is checked, and where. The alternative cost centre must belong to a company other than the document's
-own, be enabled and not be a group: charging a cost centre of the same company is what the ordinary cost
-centre is for, and a group cannot be a place costs land. This is checked on EVERY document type that carries
+What is checked, and where. The alternative cost centre must be a mirror, enabled and not a group (a group
+cannot be a place costs land); it may be of any company. Company scope (company_scope.py) leaves it alone. This is checked on EVERY document type that carries
 the field in its header or in a table (`carriers`: the vouchers, the orders and quotations that flow into them,
 the tax tables and their templates, the POS profile and the other defaults), not on a list kept by hand, so a
 document type ERPNext adds later is covered at the next migrate. The ledger tables themselves (GL Entry and the
@@ -206,7 +206,7 @@ def places(doc) -> list:
 
 
 def validate_voucher(doc, method=None):
-	"""validate (every document, cheaply): an alternative cost centre is an enabled leaf of ANOTHER company.
+	"""validate (every document, cheaply): an alternative cost centre is an enabled leaf, of any company.
 	A document type that does not carry the field costs one lookup in a cached list and nothing else."""
 	if doc.doctype not in carriers() or not doc.get("company"):
 		return
@@ -216,7 +216,7 @@ def validate_voucher(doc, method=None):
 	info = {
 		r.name: r
 		for r in frappe.get_all(
-			DOCTYPE, filters={"name": ["in", sorted({n for _l, n in named})]}, fields=["name", "cc_company", "disabled"], limit_page_length=0
+			DOCTYPE, filters={"name": ["in", sorted({n for _l, n in named})]}, fields=["name", "disabled"], limit_page_length=0
 		)
 	}
 	for where, name in named:
@@ -224,10 +224,5 @@ def validate_voucher(doc, method=None):
 		row = info.get(name)
 		if not row:
 			frappe.throw(prefix + _("%s is not an Alternative Cost Center.") % name, title=_("Alternative Cost Center"))
-		if row.cc_company == doc.company:
-			frappe.throw(
-				prefix + _("%s belongs to %s, the company of this voucher. An alternative cost centre is one of ANOTHER company: use the ordinary Cost Center for this one.") % (name, doc.company),
-				title=_("Alternative Cost Center"),
-			)
 		if cint(row.disabled):
 			frappe.throw(prefix + _("%s is disabled or a group; choose a cost centre that can take costs.") % name, title=_("Alternative Cost Center"))

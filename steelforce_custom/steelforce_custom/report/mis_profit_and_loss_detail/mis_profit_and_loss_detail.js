@@ -1,19 +1,12 @@
 // apps/steelforce_custom/steelforce_custom/report/mis_profit_and_loss_detail/mis_profit_and_loss_detail.js
 //
-// The vouchers behind a figure of the MIS Profit and Loss (sf_trading/mis_profit_loss_detail.py). Opened by
+// The vouchers behind a figure of the MIS Profit and Loss (steelforce_custom/backoffice/mis_profit_loss_detail.py). Opened by
 // clicking a figure, which fills in the section, the dates, the origin, the account and the cost centre; or run
 // on its own. A voucher's number opens the voucher.
 
 frappe.query_reports["MIS Profit and Loss Detail"] = {
 	filters: [
-		{
-			fieldname: "company",
-			label: __("Company"),
-			fieldtype: "Link",
-			options: "Company",
-			reqd: 1,
-			default: frappe.defaults.get_user_default("Company"),
-		},
+		steelforce_custom.backoffice.mis_pl.company_filter(),
 		...steelforce_custom.backoffice.mis_pl.period_filters(),
 		{
 			fieldname: "line",
@@ -53,13 +46,9 @@ frappe.query_reports["MIS Profit and Loss Detail"] = {
 			fieldtype: "MultiSelectList",
 			get_data: (txt) => frappe.db.get_link_options("Branch", txt),
 		},
-		{
-			fieldname: "cost_center",
-			label: __("Cost Center"),
-			fieldtype: "Link",
-			options: "Cost Center",
-			get_query: () => ({ filters: { company: frappe.query_report.get_filter_value("company") } }),
-		},
+		steelforce_custom.backoffice.mis_pl.based_on_filter(),
+		steelforce_custom.backoffice.mis_pl.cost_center_filter(),
+		steelforce_custom.backoffice.mis_pl.alternative_filter(),
 	],
 	formatter: (value, row, column, data, default_formatter) =>
 		steelforce_custom.backoffice.mis_pl.detail_formatter(value, row, column, data, default_formatter),

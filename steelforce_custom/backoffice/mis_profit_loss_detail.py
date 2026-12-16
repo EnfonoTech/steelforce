@@ -51,28 +51,40 @@ def listed(value):
 def fetch_entries(filters, alts_of_company, scope_sql, scope_params, want_in, want_own):
 	rows = []
 	params = dict(scope_params, company=filters.company, from_date=filters.from_date, to_date=filters.to_date)
-	if want_own:
-		# this site has no Alternative Cost Center dimension (not copied): every row is the company's own, as the summary
-		# report reads it (mis_profit_loss._own_rows)
-		own = DETAIL_OWN if mis.has_dimension() else DETAIL_OWN.replace("ifnull(gle." + mis.ALT_FIELD + ", '')", "''")
+	chosen = mis.alt_filter(filters)
+	narrow = ""
+	if chosen:
+		narrow, params["alt_filter"] = mis.ALT_NARROW, tuple(chosen)
+	if want_own and mis.has_dimension():
+		rows += frappe.db.sql(DETAIL_OWN + scope_sql + narrow + DETAIL_GROUP, params, as_dict=True)
+	elif want_own and not chosen:
+		# no alternative cost centre column on the ledger yet: every row is the company's own, as on the profit and loss
+		own = DETAIL_OWN.replace("ifnull(gle." + mis.ALT_FIELD + ", '')", "''")
 		rows += frappe.db.sql(own + scope_sql + DETAIL_GROUP, params, as_dict=True)
-	if want_in and alts_of_company:
-		params_in = dict(company=filters.company, from_date=filters.from_date, to_date=filters.to_date, alts=tuple(alts_of_company))
+	# the same alternative cost centres the profit and loss reads: this company's own, narrowed by the Alternative Cost Center filter
+	alts_in = [a for a in alts_of_company if not chosen or a in chosen]
+	if want_in and alts_in:
+		params_in = dict(company=filters.company, from_date=filters.from_date, to_date=filters.to_date, alts=tuple(alts_in))
 		rows += frappe.db.sql(DETAIL_IN + DETAIL_GROUP, params_in, as_dict=True)
 	return rows
 
 
-def classify(entries, company, accounts, source_accounts, alts, rates):
+def classify(entries, company, accounts, source_accounts, alts, rates, based_on=mis.BOOKS, allowed=None):
 	"""Give each ledger row its origin, section and the amounts in this company's currency; rows of no account
-	of ours, or of another company's that were not charged to this one, drop out."""
+	of ours, or of another company's that were not charged to this one, drop out. An own row's origin is the profit and
+	loss's own (`mis.own_origin`): on the books basis always own books."""
 	out = []
 	for e in entries:
 		alt = e.get("alt") or ""
 		target = alts.get(alt)
 		if e["company"] == company:
 			meta = accounts.get(e["account"])
-			origin = mis.OUT if (alt and target and target[0] != company) else mis.OWN
-			rate, shown_cc = 1.0, e.get("cost_center")
+			origin, shown_cc = mis.own_origin(e.get("cost_center"), alt, alts, company, based_on, allowed)
+			if origin is None:
+				continue
+			rate = 1.0
+		elif based_on != mis.ALTERNATIVE:
+			continue
 		else:
 			meta = (source_accounts.get(e["company"]) or {}).get(e["account"])
 			if not target or target[0] != company:
@@ -144,19 +156,24 @@ def build(filters) -> dict:
 	currency = frappe.get_cached_value("Company", company, "default_currency")
 	alts = mis.alternatives()
 	mine = [n for n, (c, _cc) in alts.items() if c == company]
-	scope_sql, scope_params = money.scope_params(filters)
+	have_dimension = mis.has_dimension()
+	moving = filters.based_on == mis.ALTERNATIVE and have_dimension
+	based_on = filters.based_on if moving else mis.BOOKS
+	# on the Alternative basis a line counts where it was charged: the cost centres in view are applied after the move
+	scope_sql, scope_params = money.scope_params(filters, with_cost_centres=not moving)
+	allowed = mis.cost_centre_scope(filters) if moving else None
 	allowed_in = mis.charged_in_scope(filters, mine, alts)
 	want_origin = ORIGIN_KEY.get(filters.get("origin") or "")
-	have_dimension = mis.has_dimension()
-	raw = fetch_entries(filters, [a for a in mine if allowed_in is None or a in allowed_in] if have_dimension else [], scope_sql,
-		scope_params, want_in=have_dimension and want_origin in (None, mis.IN), want_own=want_origin in (None, mis.OWN, mis.OUT))
+	raw = fetch_entries(filters, [a for a in mine if allowed_in is None or a in allowed_in] if moving else [], scope_sql,
+		scope_params, want_in=moving and want_origin in (None, mis.IN), want_own=want_origin in (None, mis.OWN, mis.OUT) or moving)
 	accounts = mis.pl_accounts(company)
 	sources = {c: mis.pl_accounts(c) for c in {e["company"] for e in raw if e["company"] != company}}
 	rates = mis.Rates(currency)
-	classified = classify(raw, company, accounts, sources, alts, rates)
+	classified = classify(raw, company, accounts, sources, alts, rates, based_on, allowed)
 	entries = select(classified, filters, signs)
 	total = sum(e["amount"] for e in entries)
-	return dict(entries=entries, total=total, currency=currency, rates=rates, signs=signs, scoped=bool(scope_sql), company=company)
+	return dict(entries=entries, total=total, currency=currency, rates=rates, signs=signs, scoped=bool(scope_sql) or allowed is not None,
+		company=company, based_on=based_on, allowed=allowed)
 
 
 def build_rows(entries, mode, currency):
@@ -189,12 +206,14 @@ def columns(currency):
 def figure_total(filters, result) -> float:
 	"""The same figure by the profit and loss's own road: its date-grouped ledger rows, valued the same way."""
 	company = filters.company
-	scope_sql, scope_params = money.scope_params(filters)
+	based_on, allowed = result.get("based_on", mis.BOOKS), result.get("allowed")
+	moving = based_on == mis.ALTERNATIVE
+	scope_sql, scope_params = money.scope_params(filters, with_cost_centres=not moving)
 	alts = mis.alternatives()
 	mine = [n for n, (c, _cc) in alts.items() if c == company]
 	filters.range_from, filters.range_to = filters.from_date, filters.to_date
 	own = mis._own_rows(filters, scope_sql, scope_params)
-	inn = mis.fetch_in(filters, mine, mis.charged_in_scope(filters, mine, alts)) if mis.has_dimension() else []
+	inn = mis.fetch_in(filters, mine, mis.charged_in_scope(filters, mine, alts)) if moving else []
 	accounts = mis.pl_accounts(company)
 	sources = {s: mis.pl_accounts(s) for s in {r[0] for r in inn}}
 	rates = mis.Rates(result["currency"])
@@ -203,12 +222,13 @@ def figure_total(filters, result) -> float:
 	source = filters.get("source_company")
 	flip = -1 if (wanted == mis.OUT and not signs_given(filters)) else 1
 	signs, total = result["signs"], 0.0
-	for account, _on, _cc, alt, net in own:
-		meta, target = accounts.get(account), alts.get(alt or "")
-		origin = mis.OUT if (alt and target and target[0] != company) else mis.OWN
-		if not meta or (wanted and origin != wanted) or (not wanted and origin == mis.OUT) or (chosen and account not in chosen):
+	for account, _on, cc, alt, net in own:
+		meta = accounts.get(account)
+		origin, _shown = mis.own_origin(cc, alt or "", alts, company, based_on, allowed)
+		eff_company = mis.effective(cc, alt or "", alts, company, based_on)[0]
+		if origin is None or not meta or (wanted and origin != wanted) or (not wanted and origin == mis.OUT) or (chosen and account not in chosen):
 			continue
-		if source and not (origin == mis.OUT and target and target[0] == source):
+		if source and not ((origin == mis.OUT and eff_company == source) or (origin == mis.IN and company == source)):
 			continue
 		total += flip * signs.get(meta["section"], 0) * flt(net)
 	if wanted in (None, mis.IN):
@@ -234,6 +254,8 @@ def message(result, filters, check):
 		notes.append(_("No exchange rate for %s into %s: those charged-in amounts are left out.") % (", ".join(sorted(result["rates"].missing)), result["currency"]))
 	if filters.get("origin") == "Charged out" and not signs_given(filters):
 		notes.append(_("Charged out is shown as the amount added back to this company's figures."))
+	if mis.alt_filter(filters):
+		notes.append(_("Alternative Cost Center: only lines charged to %s.") % ", ".join(mis.alt_filter(filters)))
 	return "<br>".join(notes)
 
 

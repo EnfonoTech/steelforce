@@ -776,7 +776,7 @@ def _add_doc_events(doctype, event, method):
 	slot[event] = methods + [method]
 
 
-# each document kept to its own company -- Branch / Price List / Salesperson / Mode of Payment / Alternative Cost Center of
+# each document kept to its own company -- Branch / Price List / Salesperson / Mode of Payment of
 # another company refused, the selling tax template and the letter head taken from the document's company
 # (sf_trading 0.1.173-0.1.180). Always on: with one company it changes nothing (checked on this site's documents, about
 # 3 ms per POS sale), and it is in place the day a second company is added.

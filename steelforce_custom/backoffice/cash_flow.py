@@ -105,12 +105,33 @@ def selected_accounts(filters) -> list:
 	return accounts
 
 
+def names_of(value) -> list:
+	"""The names a filter holds: one name (a string, kept whole, because a name may hold a comma), or several (a list, or a
+	JSON list as a saved view or a link carries it). Blank entries and repeats are dropped."""
+	if not value:
+		return []
+	if isinstance(value, str):
+		text = value.strip()
+		if text.startswith("["):
+			try:
+				return names_of(frappe.parse_json(text))
+			except ValueError:
+				pass
+		return [text] if text else []
+	names = [str(v).strip() for v in value if v is not None and str(v).strip()]
+	return list(dict.fromkeys(names))
+
+
 def cost_centers(cost_center) -> list:
-	"""A cost centre and everything under it, so a group cost centre means its whole branch."""
-	bounds = frappe.db.get_value("Cost Center", cost_center, ["lft", "rgt"])
-	if not bounds or bounds[0] is None:
-		return [cost_center]
-	return frappe.get_all("Cost Center", filters={"lft": [">=", bounds[0]], "rgt": ["<=", bounds[1]]}, pluck="name")
+	"""A cost centre, or each of several, and everything under it, so a group cost centre means its whole branch."""
+	found = []
+	for name in names_of(cost_center):
+		bounds = frappe.db.get_value("Cost Center", name, ["lft", "rgt"])
+		if not bounds or bounds[0] is None:
+			found.append(name)
+		else:
+			found += frappe.get_all("Cost Center", filters={"lft": [">=", bounds[0]], "rgt": ["<=", bounds[1]]}, pluck="name")
+	return list(dict.fromkeys(found))
 
 
 def permitted(doctype, user=None):
@@ -129,9 +150,11 @@ SCOPE_BRANCH = " and gle.branch in %(branches)s"
 SCOPE_COST_CENTER = " and gle.cost_center in %(cost_centers)s"
 
 
-def scope_params(filters) -> tuple:
+def scope_params(filters, with_cost_centres=True) -> tuple:
 	"""SQL conditions and params for the account-scope filters (branch, cost centre, and the user's
-	own Branch / Cost Center permissions). Fixed fragments only; every value is bound."""
+	own Branch / Cost Center permissions). Fixed fragments only; every value is bound.
+	`with_cost_centres=False` leaves the cost centre out, for a caller that applies it itself (the MIS
+	Profit and Loss on the Alternative Cost Center basis, where a line counts where it was charged)."""
 	condition, params = "", {}
 	branches = set(filters.get("branch") or [])
 	allowed = permitted("Branch")
@@ -142,6 +165,8 @@ def scope_params(filters) -> tuple:
 	if branches:
 		condition += SCOPE_BRANCH
 		params["branches"] = tuple(branches)
+	if not with_cost_centres:
+		return condition, params
 	centres = set(cost_centers(filters.cost_center)) if filters.get("cost_center") else set()
 	allowed_cc = permitted("Cost Center")
 	if allowed_cc is not None:
